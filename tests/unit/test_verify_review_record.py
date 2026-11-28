@@ -248,9 +248,18 @@ def test_every_documented_layout_form_is_accepted_without_sub_agents(tmp_path, l
     _passes(_check(tmp_path, COMPACT.replace("not run (no redesign)", layout)))
 
 
-@pytest.mark.parametrize("layout", ["subagent opus", "user", "none (no image input)"])
+@pytest.mark.parametrize("layout", ["subagent opus", "user"])
 def test_sub_agents_accept_a_real_layout_review(tmp_path, layout):
     _passes(_check(tmp_path, GOOD.replace("subagent haiku", layout)))
+
+
+@pytest.mark.parametrize("layout", ["none (no image input)", "None (No Image Input)"])
+def test_sub_agents_reject_none_with_an_actionable_message(tmp_path, layout):
+    """Mutation: dropping the `none` branch accepts it; a message without the sub-agent rule fails the text check."""
+    (msg,) = _fails(_check(tmp_path, GOOD.replace("subagent haiku", layout)))
+    assert msg == ("review record: `layout:` with `runtime: sub-agents` cannot be `none (no image input)` — the layout "
+                   "reviewer runs as a sub-agent (subagent <model>, or user when interactive); `none (no image input)` is "
+                   f"only for a runtime with no sub-agent tool and no image input (got {layout!r})")
 
 
 @pytest.mark.parametrize("layout", ["self", "not run (no redesign)", "Self"])

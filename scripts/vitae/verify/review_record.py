@@ -146,6 +146,10 @@ def check_review_record(typ: str, sources: tuple[str, ...] | list[str] = (), pan
     if not _LAYOUT.fullmatch(layout):
         fails.append("review record: `layout:` must be one of subagent <model> | self | user | "
                      f"none (no image input) | not run (no redesign) (got {layout or 'nothing'!r})")
+    elif runtime == "sub-agents" and layout.lower().startswith("none"):
+        fails.append("review record: `layout:` with `runtime: sub-agents` cannot be `none (no image input)` — the layout "
+                     "reviewer runs as a sub-agent (subagent <model>, or user when interactive); `none (no image input)` is "
+                     f"only for a runtime with no sub-agent tool and no image input (got {layout!r})")
     elif runtime == "sub-agents" and layout.lower().startswith(("self", "not run")):
         fails.append("review record: `layout:` with `runtime: sub-agents` must be subagent <model> | "
                      f"user — the layout reviewer always runs on the full path (got {layout!r})")
