@@ -22,6 +22,7 @@ from vitae.core.base import (
     FOOTER_TUNE_UNDER,
     FOOTER_TUNE_WIDE,
     HEADING_BODY_RATIO,
+    MARGIN_HEADING_FAMILIES,
     LEADING_WARN,
     LOWERED_FILL_FLOOR,
 )
@@ -179,7 +180,7 @@ def body_size_range(typ: str, text: str) -> tuple[float, float] | None:
 
     The recipe size is the family's `page.body` (design/tables.py, found through the `// FAMILY:` banner); the
     largest is recipe + BODY_SIZE_ROOM, capped at BODY_SIZE_MAX and at the file's smallest heading size /
-    HEADING_BODY_RATIO (core.md: headings >= 1.15x the body). None when the family is unknown, the text sets no
+    HEADING_BODY_RATIO (core.md: headings >= 1.15x the body; not for MARGIN_HEADING_FAMILIES). None when the family is unknown, the text sets no
     explicit body size, or the cap leaves no room above the recipe: nothing declared, nothing grown."""
     family = family_from_path(typ)
     fam = FAMILIES.get(family) if family else None
@@ -188,7 +189,7 @@ def body_size_range(typ: str, text: str) -> tuple[float, float] | None:
     recipe = float(fam["page"]["body"].removesuffix("pt"))
     top = min(recipe + BODY_SIZE_ROOM, BODY_SIZE_MAX)
     heading = heading_size(text)
-    if heading is not None:
+    if heading is not None and family not in MARGIN_HEADING_FAMILIES:
         top = min(top, heading / HEADING_BODY_RATIO)
     return (recipe, top) if top > recipe + 1e-9 else None
 

@@ -276,3 +276,11 @@ def test_color_band_like_heading_skips_the_size_step(tmp_path, monkeypatch):
     install(monkeypatch, log=log)
     T.tune(str(p), T.FillTarget(1, 94, 96))
     assert {s for s, _, _ in log} == {10.5}
+
+
+def test_exempt_family_is_not_capped_by_its_heading(tmp_path, monkeypatch):
+    text = _with_heading("12.1")                              # capped to 10.52 unless the family is declared exempt
+    path = str(write(tmp_path, text))
+    assert T.body_size_range(path, text) == (10.5, pytest.approx(12.1 / 1.15))
+    monkeypatch.setattr(T, "MARGIN_HEADING_FAMILIES", frozenset({"color-band"}))
+    assert T.body_size_range(path, text) == (10.5, 11.0)
