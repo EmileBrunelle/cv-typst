@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 from harness import ROOT
+from vitae.core.base import FOOTER_TUNE_UNDER
 from vitae.core.env import preflight
 from vitae.design.tables import FAMILIES, LABEL_VARIANTS
 from vitae.verify import tune as T
@@ -63,7 +64,7 @@ def test_unreachable_target_restores_the_file_byte_exact(tmp_path: Path) -> None
     original = _thin("editorial-serif")
     typ = _family_copy("editorial-serif", tmp_path, original)
     code, footer = T.tune(str(typ), T.FillTarget(1, 99, 100))
-    assert code == 1 and footer == T.FOOTER_TUNE_UNDER
+    assert code == 1 and footer == FOOTER_TUNE_UNDER
     assert typ.read_bytes() == original.encode("utf-8")
 
 
