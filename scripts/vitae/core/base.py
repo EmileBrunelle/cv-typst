@@ -202,6 +202,7 @@ LEADING_WARN = 1.00    # em; strictly above it the WARN fires
 BODY_SIZE_ROOM = 0.5   # pt
 BODY_SIZE_STEP = 0.25  # pt
 BODY_SIZE_MAX = 11.0   # pt
+HEADING_BODY_RATIO = 1.15   # core.md: section headings are at least this many times the body size
 
 # Relative twin: prose leading against bullet spacing. The family-relative form compares the file's
 # leading / list-spacing ratio with the same ratio of its family's shipped default (resume.typ, or

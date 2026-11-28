@@ -340,6 +340,20 @@ def body_size_span(text: str) -> tuple[int, int] | None:
     return span
 
 
+def heading_size(text: str) -> float | None:
+    """The smallest `size: X pt` inside the `#let section(...)` definition (the section-heading device: every
+    shipped family sets its heading size there), None when the file has no such definition or it sets no size.
+    The definition runs to the next column-0 `#` line."""
+    masked = mask_non_markup(text)
+    m = re.search(r"^#let\s+section\(", masked, re.MULTILINE)
+    if m is None:
+        return None
+    end = masked.find("\n#", m.end())
+    sizes = [float(x) for x in re.findall(r"(?:^|[,(\s])size\s*:\s*([0-9]+(?:\.[0-9]+)?|\.[0-9]+)\s*pt\b",
+                                          masked[m.end():len(masked) if end < 0 else end])]
+    return min(sizes) if sizes else None
+
+
 def write_body_size(text: str, size: float) -> str:
     """`text` with the top-level body text size set to `size` pt (2 decimals, trailing zeros dropped); unchanged
     when the document sets no explicit body size."""

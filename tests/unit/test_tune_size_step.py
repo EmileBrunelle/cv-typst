@@ -45,7 +45,7 @@ def write(tmp_path, text=CV):
 def test_range_is_the_family_recipe_plus_half_a_point(tmp_path):
     assert T.body_size_range(str(write(tmp_path)), CV) == (10.5, 11.0)
     margin = CV.replace("color-band", "margin-index").replace("10.5pt", "11pt")
-    assert T.body_size_range(str(write(tmp_path, margin)), margin) == (11.0, 11.0)    # capped at 11pt
+    assert T.body_size_range(str(write(tmp_path, margin)), margin) is None    # capped at 11pt: no room above the recipe
 
 
 def test_no_family_or_no_explicit_size_declares_no_range(tmp_path):
@@ -245,3 +245,34 @@ def test_phase_unmeasured_fill_at_a_size_step_stops_the_ladder(tmp_path, monkeyp
     p = write(tmp_path)
     monkeypatch.setattr(T, "_probe_text", lambda typ, cand, exp, be: (True, 90) if doc_body_size(cand) == 10.5 else (True, None))
     assert T._size_phase(str(p), CV, T.FillTarget(1, 94, 96), "pypdf") == T.SizeStep(CV, None, None, False)
+
+
+def _with_heading(size: str) -> str:
+    return CV.replace("body\n", f"#let section(t) = block[#text(size: {size}pt)[#t]]\nbody\n")
+
+
+@pytest.mark.parametrize("heading, top", [("12.5", 12.5 / 1.15), ("13", 11.0), ("12.1", 12.1 / 1.15), ("12.075", None), ("12", None), ("12.08", 12.08 / 1.15)])
+def test_body_cap_keeps_the_heading_at_1_15_times_the_body(tmp_path, heading, top):
+    text = _with_heading(heading)
+    got = T.body_size_range(str(write(tmp_path, text)), text)
+    assert got == (None if top is None else (10.5, pytest.approx(top)))
+
+
+def test_ladder_stops_where_the_heading_ratio_would_break(tmp_path, monkeypatch):
+    text = _with_heading("12.5")                              # cap 10.87: 10.75 allowed, 11 not
+    p = write(tmp_path, text)
+    log: list[tuple[float, float, float]] = []
+    install(monkeypatch, base=33.0, slope=2.0, log=log)       # size alone never reaches the window
+    T.tune(str(p), T.FillTarget(1, 94, 96))
+    sizes = {s for s, _, _ in log}
+    assert 10.75 in sizes and 11.0 not in sizes
+    assert all(12.5 / s >= 1.15 - 1e-9 for s in sizes if s > 10.5)
+
+
+def test_color_band_like_heading_skips_the_size_step(tmp_path, monkeypatch):
+    text = _with_heading("12.1")                              # cap 10.52 -> 10.5 + 0.25 would give 12.1/10.75 = 1.126
+    p = write(tmp_path, text)
+    log: list[tuple[float, float, float]] = []
+    install(monkeypatch, log=log)
+    T.tune(str(p), T.FillTarget(1, 94, 96))
+    assert {s for s, _, _ in log} == {10.5}

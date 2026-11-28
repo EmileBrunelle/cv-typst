@@ -1,6 +1,6 @@
 """verify.typst: parsing of Typst source (`spacing:` argument, document body size)."""
 import pytest
-from vitae.verify.typst import _spacing_arg, body_size_span, doc_body_size, write_body_size
+from vitae.verify.typst import _spacing_arg, body_size_span, doc_body_size, heading_size, write_body_size
 
 
 @pytest.mark.parametrize("args, found, groups", [
@@ -71,3 +71,15 @@ def test_body_size_span_at_the_edges_of_the_text():
 def test_body_size_span_stops_at_the_first_body_line():
     text = "#set text(size: 10pt)\nBody\n#set text(size: 12pt)\n"
     assert write_body_size(text, 11.0) == "#set text(size: 11pt)\nBody\n#set text(size: 12pt)\n"
+
+
+@pytest.mark.parametrize("text, want", [
+    ("#let section(t) = block[\n  #text(size: 12.1pt)[#t]\n  #text(size: 9pt)[x]\n]\n#let other = text(size: 5pt)[]\nBody", 9.0),
+    ("#let section(t, body) = block[#text(size: 13pt)[#t]]", 13.0),
+    ("#let section(t) = block[#t]\n#let x = text(size: 5pt)[]\n", None),
+    ("#text(size: 12pt)[no section device]\n", None),
+    ("// #let section(t) = text(size: 12pt)[]\n", None),
+    ("  #let section(t) = text(size: 5pt)[]\n#let section(t) = text(size: 13pt)[]\n", 13.0),     # column 0 only
+])
+def test_heading_size_reads_the_section_definition_only(text, want):
+    assert heading_size(text) == want
