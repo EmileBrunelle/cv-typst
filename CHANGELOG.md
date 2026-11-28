@@ -2,6 +2,15 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Versions are the `version:` in `SKILL.md`; hashes point to the release commit.
 
+## Unreleased
+
+- Tests: about 240 new unit tests for `verify/academic/*` (checks, gate, cli, spec, parse), `letter.py` and `gates._facts_coverage` / `_query_notice`. mutmut kill rates: academic modules 33-69 % to 89-100 %, `letter.py` 51 % to about 92 %.
+- Tests: the timeout tests assert outcomes (the typed timeout, the fake tool never reaching its end) instead of elapsed time; four tests that asserted nothing now check behavior.
+- Tests: fixed an order-dependent test: `test_family_files_format` cached a mutable dict that one test mutated; the cache is now read-only.
+- New `tests/mutation_gate.sh`: a local pre-push mutation gate on the modules changed since the last tag (never run in CI). It is bounded by wall-clock time because mutmut 3.8.1's per-mutant timeout is CPU time only.
+- Verify: the expected-past WARN now tells the agent to ask the candidate when the facts do not say whether the entry is done.
+- Dependencies: `hypothesis` 6.170.17 to 6.170.23.
+
 ## 0.14.0 - 2026-11-28
 
 - **Breaking:** families: section headings are at least 1.15x the body (core.md): color-band and hard-edge 11.5pt to 12.1pt, engraved-card 12pt to 12.1pt; their templates are re-tuned and the fixtures regenerated. `margin-index`, whose section labels sit in a margin column, is the one declared exemption (`MARGIN_HEADING_FAMILIES`). A unit test checks every family.

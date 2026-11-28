@@ -75,10 +75,10 @@ def check_expected_past(heads: Sequence[Mark], today: date) -> list[str]:
             years = years_in(h.get("dates", ""))
             if years and max(years) < today.year:
                 out.append(f'entry "{h["text"]}" is declared expected but its date ({h.get("dates", "").strip()}) '
-                           f"is already past ({today.year}) — update it, or drop expected: true once it is done")
+                           f"is already past ({today.year}) — if the facts do not say whether it is done, ask the candidate; then update it, or drop expected: true once it is done")
         elif (month := _declared_month(exp)) is None:
             out.append(f'entry "{h["text"]}": expected: must be true or "YYYY-MM" (got {exp!r})')
         elif month < (today.year, today.month):
             out.append(f'entry "{h["text"]}" is declared expected {exp} but that month is already past '
-                       f"({today.year}-{today.month:02d}) — update it, or drop expected once it is done")
+                       f"({today.year}-{today.month:02d}) — if the facts do not say whether it is done, ask the candidate; then update it, or drop expected once it is done")
     return out

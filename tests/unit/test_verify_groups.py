@@ -83,7 +83,9 @@ class TestFindRun:
 
     def test_tokens_after_the_fourth_are_not_compared(self):
         words = self._words("a", "b", "c", "d", "zzz")
-        assert PageIndex(words).find_run("a b c d e f", 5) is not None
+        run = PageIndex(words).find_run("a b c d e f", 5)
+        assert run is not None
+        assert [w[4] for w in run] == ["a", "b", "c", "d"]      # a fifth token ("e" vs "zzz") is never compared
 
     def test_matching_ignores_case_and_punctuation(self):
         words = self._words("Dev,", "Ops")
@@ -101,7 +103,9 @@ class TestFindRun:
         assert PageIndex(self._words("Dev", "Lead")).find_run("Dev Ops", 5) is None
 
     def test_single_token_text_matches(self):
-        assert PageIndex(self._words("Dev")).find_run("Dev", 5) is not None
+        run = PageIndex(self._words("Dev", "Ops")).find_run("Dev", 5)
+        assert run is not None
+        assert [w[4] for w in run] == ["Dev"]       # just the one word, not the neighbour
 
     @pytest.mark.parametrize("text", ["", "   ", "--- ..."])
     def test_text_without_tokens_is_none(self, text):

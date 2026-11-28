@@ -51,8 +51,22 @@ def test_json_mode_emits_error_object(monkeypatch: pytest.MonkeyPatch, capsys: p
     assert "academic CV" in obj["error"] and "verify_academic.py" in obj["error"]
 
 
-def test_normal_resume_is_not_refused(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_normal_resume_is_not_refused(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     from vitae.verify.cv import refuse_academic
     f = tmp_path / "cv.typ"
     f.write_text(RESUME, encoding="utf-8")
-    refuse_academic(str(f))     # returns: no SystemExit
+    assert refuse_academic(str(f)) is None     # returns: no SystemExit ...
+    out = capsys.readouterr()
+    assert (out.out, out.err) == ("", "")      # ... and no redirect line
+
+
+def test_an_academic_cv_is_refused_with_the_redirect_line(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    """The refusing counterpart of the test above: the same call, an academic file, exit 2 and one stderr line."""
+    from vitae.verify.cv import refuse_academic
+    f = tmp_path / "cv.typ"
+    f.write_text(ACADEMIC, encoding="utf-8")
+    with pytest.raises(SystemExit) as e:
+        refuse_academic(str(f))
+    assert e.value.code == 2
+    err = capsys.readouterr().err
+    assert err.count("\n") == 1 and "verify_academic.py" in err

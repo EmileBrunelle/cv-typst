@@ -1,7 +1,8 @@
 """references/design/families/*.md follow the format in CONTRIBUTING.md ("Family file format")."""
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from functools import cache
+from types import MappingProxyType
 
 import pytest
 from _paths import ROOT
@@ -42,13 +43,14 @@ def problems(stem: str, text: str) -> list[str]:
     return out
 
 
-def numbers(files: dict[str, str]) -> list[str]:
+def numbers(files: Mapping[str, str]) -> list[str]:
     return [m.group(1) for t in files.values() if (m := HEADER.match(t.lstrip().split("\n", 1)[0]))]
 
 
 @cache
-def texts() -> dict[str, str]:
-    return {p.stem: p.read_text(encoding="utf-8") for p in sorted(DIR.glob("*.md"))}
+def texts() -> Mapping[str, str]:
+    # Read-only: the cache is shared by every test, so a test that mutated it would leak into the others.
+    return MappingProxyType({p.stem: p.read_text(encoding="utf-8") for p in sorted(DIR.glob("*.md"))})
 
 
 @pytest.mark.parametrize("stem", sorted(texts()))
@@ -79,7 +81,7 @@ def test_the_checker_rejects_a_broken_file(label: str, mutate: Callable[[str], s
 
 
 def test_the_checker_rejects_a_duplicate_number_and_an_extra_file() -> None:
-    files = texts()
+    files = dict(texts())
     files["extra"] = files["swiss-grid"].replace("swiss-grid", "extra")
     assert len(set(numbers(files))) != len(numbers(files))
     assert set(files) != set(FAMILIES)

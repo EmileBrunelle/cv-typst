@@ -1,10 +1,11 @@
 """Every subprocess the skill spawns has a wall-clock bound; a timeout is a clean gate FAIL naming tool and limit.
 
-The tools are fake executables first on PATH that sleep far longer than the patched limit (8 s against 1 s), so
-a missing bound shows as a wrong elapsed time instead of a hung run.
+The tools are fake executables first on PATH that sleep far longer than the patched limit (8 s against 1 s), then
+write a `finished` marker. The tests assert outcomes, never elapsed time: the typed timeout is raised (a missing
+bound lets the tool finish and raises nothing) and the marker is absent afterwards (the tool was killed mid-sleep;
+`proc.run` waits for the child on exit, so "no process left" alone would also hold without any kill).
 """
 import ast
-import time
 from pathlib import Path
 
 import pytest
@@ -14,30 +15,32 @@ from vitae.verify import pdf
 
 LIMIT = 1
 SLEEP = 8       # how long a fake tool runs: well past LIMIT, short enough that a missing bound fails fast
-SLACK = 4       # scheduling noise allowed on top of LIMIT; SLEEP - SLACK stays above LIMIT + SLACK
 
 
 def _fake_tool(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, body: str = "") -> None:
-    """`name` on PATH: runs `body` (shell) first, then sleeps. `exec` so the sleep is the process the bound kills."""
+    """`name` on PATH: records its pid, runs `body` (shell), sleeps, then writes the `finished` marker. A tool that
+    is not killed reaches the marker; a killed one (the whole process group, `sleep` included) never does."""
     d = tmp_path / "bin"
     d.mkdir(exist_ok=True)
     exe = d / name
-    exe.write_text(f"#!/bin/sh\n{body}\nexec sleep {SLEEP}\n", encoding="utf-8")
+    exe.write_text(f"#!/bin/sh\necho $$ >> {tmp_path / 'pids'}\n{body}\nsleep {SLEEP}\necho finished >> {tmp_path / 'finished'}\n", encoding="utf-8")
     exe.chmod(0o755)
     monkeypatch.setenv("PATH", f"{d}:/usr/bin:/bin")
 
 
-def _is_bounded(elapsed: float) -> bool:
-    return LIMIT <= elapsed < LIMIT + SLACK
+def _assert_every_spawn_was_killed(tmp_path: Path, expected_spawns: int | None = None) -> None:
+    """The fake tool must have run (its pid file) and must not have reached the end of its script."""
+    pids = (tmp_path / "pids").read_text(encoding="utf-8").split()
+    assert pids and (expected_spawns is None or len(pids) == expected_spawns), pids
+    assert not (tmp_path / "finished").exists(), "a fake tool ran to completion: it was not killed at its timeout"
 
 
 def test_run_kills_a_hung_tool_and_names_tool_and_limit(tmp_path, monkeypatch):
     _fake_tool(tmp_path, monkeypatch, "slowtool")
-    t0 = time.monotonic()
     with pytest.raises(proc.ToolTimeout) as ei:
         proc.run(["slowtool"], LIMIT)
-    assert _is_bounded(time.monotonic() - t0)
     assert "slowtool timed out after 1 s" in str(ei.value)
+    _assert_every_spawn_was_killed(tmp_path, 1)
 
 
 def test_run_keeps_a_fast_failing_tool_as_a_result(tmp_path, monkeypatch):
@@ -58,19 +61,17 @@ def test_typst_compile_timeout_propagates_with_tool_and_limit(tmp_path, monkeypa
     monkeypatch.setattr(proc, "TYPST_S", LIMIT)
     src = tmp_path / "cv.typ"
     src.write_text("#set page()\nhello\n", encoding="utf-8")
-    t0 = time.monotonic()
     with pytest.raises(proc.ToolTimeout, match="typst compile timed out after 1 s"):
         pdf.compile_pdf(str(src), str(tmp_path / "cv.pdf"))      # not a "compile failed" result: `guarded` prints the FAIL
-    assert _is_bounded(time.monotonic() - t0)
+    _assert_every_spawn_was_killed(tmp_path)
 
 
 def test_poppler_timeout_reaches_the_entry_point_as_one_fail_line(tmp_path, monkeypatch, capsys):
     _fake_tool(tmp_path, monkeypatch, "pdfinfo")
     monkeypatch.setattr(proc, "POPPLER_S", LIMIT)
-    t0 = time.monotonic()
     with pytest.raises(SystemExit) as ei:
         proc.guarded(lambda: pdf.count_pages(str(tmp_path / "x.pdf"), "poppler"))
-    assert _is_bounded(time.monotonic() - t0)
+    _assert_every_spawn_was_killed(tmp_path, 1)
     assert ei.value.code == 1
     out = capsys.readouterr()
     assert len(out.out.splitlines()) == 1
@@ -83,9 +84,8 @@ def test_poppler_timeout_reaches_the_entry_point_as_one_fail_line(tmp_path, monk
 def test_env_version_probe_timeout_is_marked_not_unknown(tmp_path, monkeypatch, fresh_typst_probes):
     _fake_tool(tmp_path, monkeypatch, "typst")
     monkeypatch.setattr(proc, "PROBE_S", LIMIT)
-    t0 = time.monotonic()
     assert env._cli_version() == env.CLI_TIMED_OUT       # not "?": the doctor FAILs and the route skips this CLI
-    assert _is_bounded(time.monotonic() - t0)
+    _assert_every_spawn_was_killed(tmp_path, 1)
 
 
 def test_rerun_limit_covers_what_it_wraps():

@@ -9,6 +9,7 @@ import pytest
 import typst
 from _paths import ROOT
 from vitae.core.base import BulletLine, Extent, Pos
+from vitae.core.context import VerifyContext
 from vitae.core.level import Level
 from vitae.verify import pdf
 from vitae.verify.gates import LAYOUT_GATES, _spacing_rhythm, make_context
@@ -149,7 +150,11 @@ def test_pypdf_fallback_downgrades_to_warn(tmp_path):
 
 def test_gate_is_registered_and_needs_the_query():
     gate = next(g for g in LAYOUT_GATES if g.name == "spacing-rhythm")
-    assert gate is not None
+    assert gate.run is _spacing_rhythm
+    with_query = VerifyContext(typ="x.typ", pdf="x.pdf", txt="", src="", backend=None, can_query=True)
+    without_query = VerifyContext(typ="x.typ", pdf="x.pdf", txt="", src="", backend=None, can_query=False)
+    assert gate.applies(with_query) is True
+    assert gate.applies(without_query) is False
 
 
 def test_far_apart_bullets_are_not_a_bullet_pitch(tmp_path):

@@ -30,9 +30,22 @@ def _tool(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, body: str 
     d = tmp_path / "bin"
     d.mkdir(exist_ok=True)
     exe = d / name
-    exe.write_text(f"#!/bin/sh\n{body}\nexec sleep {SLEEP}\n", encoding="utf-8")
+    exe.write_text(f"#!/bin/sh\necho $$ >> {tmp_path / 'pids'}\n{body}\nsleep {SLEEP}\necho finished >> {tmp_path / 'finished'}\n", encoding="utf-8")
     exe.chmod(0o755)
     monkeypatch.setenv("PATH", f"{d}:/usr/bin:/bin")
+
+
+def _spawned(tmp_path: Path) -> list[int]:
+    """The pid of every run of the fake tool (it records `$$` first and `exec`s the sleep, so the pid is the tool's)."""
+    return [int(x) for x in (tmp_path / "pids").read_text(encoding="utf-8").split()]
+
+
+def _assert_killed(tmp_path: Path, spawns: int | None = None) -> None:
+    """Every run of the fake tool started and none reached the end of its script (`proc.run` waits for the child on
+    exit, so a dead process proves nothing: the absent `finished` marker is what shows the kill)."""
+    pids = _spawned(tmp_path)
+    assert pids and (spawns is None or len(pids) == spawns), pids
+    assert not (tmp_path / "finished").exists(), "a fake tool ran to completion: it was not killed at its timeout"
 
 
 def _fail_line(capsys: pytest.CaptureFixture[str], needle: str) -> None:
@@ -55,10 +68,10 @@ def test_hung_pdftotext_fails_the_hidden_text_gate(tmp_path, monkeypatch, capsys
     monkeypatch.setattr(proc, "POPPLER_S", LIMIT)
     monkeypatch.setattr(pdf, "pdf_backend", lambda: "poppler")
     monkeypatch.setattr(text, "pdf_backend", lambda: "poppler")
-    t0 = time.monotonic()
     with pytest.raises(SystemExit) as ei:
         proc.guarded(lambda: text.check_hidden_text(str(tmp_path / "x.pdf")))
-    assert ei.value.code == 1 and time.monotonic() - t0 < SLEEP - 1
+    assert ei.value.code == 1
+    _assert_killed(tmp_path, 1)
     _fail_line(capsys, "pdftotext")
 
 
@@ -96,14 +109,15 @@ def test_hung_pdftoppm_fails_the_ink_gap(tmp_path, monkeypatch, capsys):
 
 # ---- 4. --tune aborts on the first compile timeout
 def test_tune_probe_timeout_aborts_instead_of_reading_as_page_count_off(tmp_path, monkeypatch, capsys, fresh_typst_probes):
-    _tool(tmp_path, monkeypatch, "typst", _VERSION)
+    _tool(tmp_path, monkeypatch, "typst", f"{_VERSION}\necho compile >> {tmp_path / 'compiles'}")
     _typst_cli_only(monkeypatch)
     typ = tmp_path / "cv.typ"
     typ.write_text("#set page()\nhello\n", encoding="utf-8")
-    t0 = time.monotonic()
     with pytest.raises(SystemExit) as ei:
         proc.guarded(lambda: tune._probe_text(str(typ), "#set page()\nhello\n", 1, "poppler"))
-    assert ei.value.code == 1 and time.monotonic() - t0 < SLEEP - 1     # one probe, not a bisection of N
+    assert ei.value.code == 1
+    assert (tmp_path / "compiles").read_text(encoding="utf-8").split() == ["compile"]     # one probe, not a bisection of N
+    _assert_killed(tmp_path)
     _fail_line(capsys, "typst compile")
 
 
@@ -136,6 +150,27 @@ def _alive(pid: int) -> bool:
     return state != "Z"
 
 
+class _RecordedCommunicate:
+    """Patch `subprocess.Popen.communicate` to record (timeout, raised TimeoutExpired?) per call, so a test asserts
+    the sequence of events (wait for the limit, then one bounded drain that completes) instead of an elapsed time."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.calls: list[tuple[float | None, bool]] = []
+        original = subprocess.Popen.communicate
+        calls = self.calls
+
+        def communicate(self_: "subprocess.Popen[str]", input: str | None = None, timeout: float | None = None) -> tuple[str, str]:
+            try:
+                out = original(self_, input, timeout)
+            except subprocess.TimeoutExpired:
+                calls.append((timeout, True))
+                raise
+            calls.append((timeout, False))
+            return out
+
+        monkeypatch.setattr(subprocess.Popen, "communicate", communicate)
+
+
 @pytest.mark.skipif(os.name == "nt" or not Path("/proc/self/stat").exists(), reason="process groups and /proc: POSIX only")
 def test_timeout_kills_the_grandchild_too(tmp_path, monkeypatch):
     pidfile = tmp_path / "grandchild.pid"
@@ -145,13 +180,15 @@ def test_timeout_kills_the_grandchild_too(tmp_path, monkeypatch):
     exe.write_text(f"#!/bin/sh\nsleep 30 &\necho $! > {pidfile}\nwait\n", encoding="utf-8")
     exe.chmod(0o755)
     monkeypatch.setenv("PATH", f"{d}:/usr/bin:/bin")
-    t0 = time.monotonic()
+    rec = _RecordedCommunicate(monkeypatch)
     with pytest.raises(proc.ToolTimeout):
         proc.run(["spawner"], LIMIT)
-    assert time.monotonic() - t0 < 10, "the pipes stayed open: the grandchild was not killed with its parent"
+    # the limit expired, then the drain completed at once: the pipes closed because the grandchild died with its parent
+    assert rec.calls == [(LIMIT, True), (proc._DRAIN_S, False)]
     pid = int(pidfile.read_text(encoding="utf-8"))
-    deadline = time.monotonic() + 3
-    while _alive(pid) and time.monotonic() < deadline:
+    for _ in range(100):                       # SIGKILL is delivered asynchronously: poll, bounded by count not by clock
+        if not _alive(pid):
+            break
         time.sleep(0.05)
     try:
         assert not _alive(pid), "the grandchild outlived the timeout"
@@ -160,7 +197,6 @@ def test_timeout_kills_the_grandchild_too(tmp_path, monkeypatch):
             os.kill(pid, 9)
 
 
-# ---- 7. --all goes on after one deliverable times out
 def test_all_reports_the_timed_out_file_and_checks_the_next(tmp_path, monkeypatch, capsys):
     for name in ("a.typ", "b.typ"):
         (tmp_path / name).write_text("// plain\nhello\n", encoding="utf-8")
@@ -244,11 +280,12 @@ def test_a_grandchild_holding_the_pipe_does_not_block_the_timeout(tmp_path, monk
     exe.chmod(0o755)
     monkeypatch.setenv("PATH", f"{d}:/usr/bin:/bin")
     monkeypatch.setattr(proc, "_DRAIN_S", 1.0)
-    t0 = time.monotonic()
+    rec = _RecordedCommunicate(monkeypatch)
     try:
         with pytest.raises(proc.ToolTimeout):
             proc.run(["leaker"], LIMIT)
-        assert time.monotonic() - t0 < 10, "the drain after the kill is unbounded"
+        # the leaked pipe holder keeps the drain from completing: it is given up after the bounded wait, once
+        assert rec.calls == [(LIMIT, True), (1.0, True)]
     finally:
         if pidfile.exists():
             try:
