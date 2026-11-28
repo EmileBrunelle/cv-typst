@@ -11,7 +11,7 @@ from vitae.verify.typst import doc_body_size, read_par, read_rhythm
 pytestmark = pytest.mark.usefixtures("tuner_original_compiles")
 
 BANNER = "// FAMILY: color-band — test\n"
-CV = (BANNER + "#let rhythm = 1.000\n#set text(size: 10.5pt, lang: \"en\")\n"
+CV = (BANNER + "#let rhythm = 1.000\n#let section(t) = block[#text(size: 13pt)[#t]]\n#set text(size: 10.5pt, lang: \"en\")\n"
       "#set par(leading: 0.600em, spacing: 0.700em)\n#set list(spacing: 0.500em)\nbody\n")
 
 
@@ -192,7 +192,7 @@ def test_phase_size_landing_exactly_on_fmax_or_fmin_wins(tmp_path, monkeypatch):
 
 def test_phase_overshoot_stops_without_keeping_the_size(tmp_path, monkeypatch, capsys):
     step = _phase(tmp_path, monkeypatch, base=40.0, slope=40.0)             # 10.75 -> 102 > fmax
-    assert step == T.SizeStep(CV, None, None, False) and "10.75pt -> fill 102%" in capsys.readouterr().out
+    assert step == T.SizeStep(CV, None, None, False, 10.75) and "10.75pt -> fill 102%" in capsys.readouterr().out
 
 
 def test_phase_page_count_off_is_reported(tmp_path, monkeypatch, capsys):
@@ -244,11 +244,11 @@ def test_phase_with_no_declared_range_is_a_plain_no_step(tmp_path, monkeypatch):
 def test_phase_unmeasured_fill_at_a_size_step_stops_the_ladder(tmp_path, monkeypatch):
     p = write(tmp_path)
     monkeypatch.setattr(T, "_probe_text", lambda typ, cand, exp, be: (True, 90) if doc_body_size(cand) == 10.5 else (True, None))
-    assert T._size_phase(str(p), CV, T.FillTarget(1, 94, 96), "pypdf") == T.SizeStep(CV, None, None, False)
+    assert T._size_phase(str(p), CV, T.FillTarget(1, 94, 96), "pypdf") == T.SizeStep(CV, None, None, False, 10.75)
 
 
 def _with_heading(size: str) -> str:
-    return CV.replace("body\n", f"#let section(t) = block[#text(size: {size}pt)[#t]]\nbody\n")
+    return CV.replace("size: 13pt", f"size: {size}pt")
 
 
 @pytest.mark.parametrize("heading, top", [("12.5", 12.5 / 1.15), ("13", 11.0), ("12.1", 12.1 / 1.15), ("12.075", None), ("12", None), ("12.08", 12.08 / 1.15)])
@@ -284,3 +284,24 @@ def test_exempt_family_is_not_capped_by_its_heading(tmp_path, monkeypatch):
     assert T.body_size_range(path, text) == (10.5, pytest.approx(12.1 / 1.15))
     monkeypatch.setattr(T, "MARGIN_HEADING_FAMILIES", frozenset({"color-band"}))
     assert T.body_size_range(path, text) == (10.5, 11.0)
+
+
+@pytest.mark.parametrize("section", ["#let section(t) = block[#text(size: 1.2em)[#t]]\n", ""])
+def test_unreadable_heading_size_skips_the_size_step(tmp_path, monkeypatch, section):
+    text = CV.replace("#let section(t) = block[#text(size: 13pt)[#t]]\n", section)
+    path = str(write(tmp_path, text))
+    assert T.body_size_range(path, text) is None
+    log: list[tuple[float, float, float]] = []
+    install(monkeypatch, log=log)
+    T.tune(path, T.FillTarget(1, 94, 96))
+    assert {s for s, _, _ in log} == {10.5}                   # spacing path only
+    monkeypatch.setattr(T, "MARGIN_HEADING_FAMILIES", frozenset({"color-band"}))
+    assert T.body_size_range(path, text) == (10.5, 11.0)      # an exempt family needs no heading size
+
+
+def test_underfill_message_names_the_size_tried_even_when_the_first_step_broke_the_page(tmp_path, monkeypatch, capsys):
+    p = write(tmp_path)
+    install(monkeypatch, base=30.0, slope=40.0, breakat=88.0)      # 10.75 -> page count off, nothing kept
+    code, _ = T.tune(str(p), T.FillTarget(1, 94, 96))
+    out = capsys.readouterr().out
+    assert code == 1 and "tried the body size up to 10.75pt" in out

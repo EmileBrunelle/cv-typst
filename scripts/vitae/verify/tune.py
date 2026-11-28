@@ -3,6 +3,7 @@
 """
 from __future__ import annotations
 
+import dataclasses
 import os
 import re
 import shlex
@@ -181,15 +182,18 @@ def body_size_range(typ: str, text: str) -> tuple[float, float] | None:
     The recipe size is the family's `page.body` (design/tables.py, found through the `// FAMILY:` banner); the
     largest is recipe + BODY_SIZE_ROOM, capped at BODY_SIZE_MAX and at the file's smallest heading size /
     HEADING_BODY_RATIO (core.md: headings >= 1.15x the body; not for MARGIN_HEADING_FAMILIES). None when the family is unknown, the text sets no
-    explicit body size, or the cap leaves no room above the recipe: nothing declared, nothing grown."""
+    explicit body size, the heading size cannot be read (non-exempt family), or the cap leaves no room above the recipe:
+    nothing declared, nothing grown."""
     family = family_from_path(typ)
     fam = FAMILIES.get(family) if family else None
     if fam is None or doc_body_size(text) is None:
         return None
     recipe = float(fam["page"]["body"].removesuffix("pt"))
     top = min(recipe + BODY_SIZE_ROOM, BODY_SIZE_MAX)
-    heading = heading_size(text)
-    if heading is not None and family not in MARGIN_HEADING_FAMILIES:
+    if family not in MARGIN_HEADING_FAMILIES:
+        heading = heading_size(text)
+        if heading is None:
+            return None             # the ratio cannot be checked (size in em, no section device): no size step
         top = min(top, heading / HEADING_BODY_RATIO)
     return (recipe, top) if top > recipe + 1e-9 else None
 
@@ -202,6 +206,7 @@ class SizeStep:
     size: float | None
     fill: int | None
     won: bool
+    tried: float | None = None   # the largest size probed, kept or not (None: no size was probed)
 
 
 def _size_phase(typ: str, original: str, target: FillTarget, backend: PdfBackend) -> SizeStep:
@@ -222,19 +227,21 @@ def _size_phase(typ: str, original: str, target: FillTarget, backend: PdfBackend
     if not ok or fill is None or fill >= target.fmin:
         return SizeStep(original, None, None, False)
     best = SizeStep(original, None, None, False)
+    tried: float | None = None
     k = 1
     while size + k * BODY_SIZE_STEP <= rng[1] + 1e-9:
         s = round(size + k * BODY_SIZE_STEP, 2)
         text = write_body_size(base, s)
+        tried = s
         ok, fill = _probe_text(typ, text, target.pages, backend)
         print("  body size {:g}pt -> {}".format(s, (f"fill {fill}%") if ok else "page count off"))
         if not ok or fill is None or fill > target.fmax:
             break
-        best = SizeStep(text, s, fill, fill >= target.fmin)
+        best = SizeStep(text, s, fill, fill >= target.fmin, s)
         if best.won:
             break
         k += 1
-    return best
+    return dataclasses.replace(best, tried=tried)
 
 
 def _size_note(size: float | None) -> str:
@@ -242,10 +249,10 @@ def _size_note(size: float | None) -> str:
     return "" if size is None else f" / body size {size:g}pt"
 
 
-def _under_lines(typ: str, target: FillTarget, best_fill: int, size: float | None, cap: float, allow: str) -> str:
+def _under_lines(typ: str, target: FillTarget, best_fill: int, tried: float | None, cap: float, allow: str) -> str:
     """The text printed when the page is still under `fmin` after the size and the spacing steps: the missing fact
     first (the agent's job), what the tuner already stretched, then the lowered target it could reach."""
-    stretched = "" if size is None else f"The tuner tried the body size up to {size:g}pt (the family's own range). "
+    stretched = "" if tried is None else f"The tuner tried the body size up to {tried:g}pt (the family's own range). "
     lowered = (f"`verify.py --tune {shlex.quote(typ)} {target.pages} {best_fill} {target.fmax}{allow}` "
                f"(never below {LOWERED_FILL_FLOOR}%)") if best_fill >= LOWERED_FILL_FLOOR else (
         f"none: under {LOWERED_FILL_FLOOR}% a fact is missing, or fewer pages")
@@ -369,7 +376,8 @@ def _tune(typ: str, target: FillTarget, bounds: LeadingBounds, *,
         if grown.won:
             _write(typ, work)
             print(f"OK    wrote body size {size:g}pt (the family's own range) -> fill {grown.fill}% "
-                  f"(target {fmin}-{fmax}%); spacing left as the family designed it")
+                  f"(target {fmin}-{fmax}%); no spacing stretch added"
+                  + (" (the stretched rhythm was reset to 1.000)" if (read_rhythm(original) or 0.0) > 1.0 else ""))
             print(f"      now run the gate itself: verify.py {typ} {expected} {fmin} {fmax}{allow}")
             return 0, footer
         if size is not None:
@@ -449,7 +457,7 @@ def _tune(typ: str, target: FillTarget, bounds: LeadingBounds, *,
                   f"(target {fmin}-{fmax}%); restored the original {orig_l0:.3f}em/{orig_s0:.3f}em")
             if under and best_fill is not None:
                 footer = FOOTER_TUNE_UNDER
-                print(_under_lines(typ, target, best_fill, size, cap, allow))
+                print(_under_lines(typ, target, best_fill, grown.tried, cap, allow))
             else:
                 if lo_arg is not None and lo_arg <= 0.40 and hi_arg >= 1.40:
                     footer = FOOTER_TUNE_WIDE

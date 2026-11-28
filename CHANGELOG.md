@@ -2,6 +2,11 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Versions are the `version:` in `SKILL.md`; hashes point to the release commit.
 
+## Unreleased
+
+- Tune: on an under-full page `--tune` fills in this order: a missing fact (the message names it first), then the body size (0.25pt steps, inside the family's declared range: `page.body` + 0.5pt, at most 11pt, and at most heading size / 1.15; no step when the heading size cannot be read), then rhythm and leading within the existing caps, otherwise it restores the file and prints the fill it reached as the lowered target to propose. In-range and over-full pages behave as before.
+- Families: section headings are at least 1.15x the body (core.md): color-band and hard-edge 11.5pt to 12.1pt, engraved-card 12pt to 12.1pt; their templates are re-tuned and the fixtures regenerated. `margin-index`, whose section labels sit in a margin column, is the one declared exemption (`MARGIN_HEADING_FAMILIES`). A unit test checks every family.
+
 ## 0.13.0 - 2026-11-28
 
 - **Breaking:** verify: no-split also covers native `= Heading` sections (read by the same single query) and FAILs a CV that has neither `<vitae-sec>` marks nor headings instead of printing "not checked"; a WARN names native headings left beside `section()` marks.
