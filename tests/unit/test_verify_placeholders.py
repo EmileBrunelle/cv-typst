@@ -3,6 +3,7 @@
 The CVs are tiny Typst documents compiled with the `typst` package, read back through the pdfium extractor."""
 import dataclasses
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -291,7 +292,7 @@ def test_flag_before_facts_is_stripped_first(skill_copy):
 def test_tune_hints_keep_the_flag(skill_copy):
     typ = _lorem_cv(skill_copy / "templates" / "cv.typ", 130)
     out = _verify("--tune", typ, "1", "99", "100", "--allow-placeholders", script=skill_copy / "scripts" / "verify.py")
-    assert "UNDER-FILLED" in out and "FILL_MIN 100 --allow-placeholders`" in out.replace("\n", " ")
+    assert "UNDER-FILLED" in out and re.search(r"--tune \S+ 1 \d+ 100 --allow-placeholders`", out.replace("\n", " "))
 
 
 def test_all_forwards_the_flag_to_each_child(tmp_path, monkeypatch):

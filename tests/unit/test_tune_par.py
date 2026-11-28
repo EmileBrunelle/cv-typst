@@ -61,7 +61,7 @@ def test_under_filled_document_fails_with_content_advice(tmp_path, monkeypatch, 
     out = capsys.readouterr().out
     assert rc == 1 and ("UNDER-FILLED" in out) == under
     if under:
-        assert "never invent" in out and f"clamped to {LEADING_WARN:.3f}em" in out
+        assert "never pad or invent" in out and f"clamped to {LEADING_WARN:.3f}em" in out
         assert footer is not None and "under-filled" in footer and read_par(p.read_text()) == (0.6, 0.7)
 
 

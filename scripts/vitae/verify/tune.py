@@ -14,6 +14,9 @@ from types import FrameType
 
 import vitae.fill as measure_fill
 from vitae.core.base import (
+    BODY_SIZE_MAX,
+    BODY_SIZE_ROOM,
+    BODY_SIZE_STEP,
     FOOTER_TUNE,
     FOOTER_TUNE_NOPAR,
     FOOTER_TUNE_UNDER,
@@ -22,14 +25,17 @@ from vitae.core.base import (
     LOWERED_FILL_FLOOR,
 )
 from vitae.core.env import PdfBackend, preflight
-from vitae.verify.pdf import compile_or_messages, compile_pdf, count_pages, render_pngs
+from vitae.design.tables import FAMILIES
+from vitae.verify.pdf import compile_or_messages, compile_pdf, count_pages, family_from_path, render_pngs
 from vitae.verify.typst import (
+    doc_body_size,
     list_rules,
     par_scope,
     read_par,
     read_rhythm,
     rhythm_unparsed,
     scale_list_spacing,
+    write_body_size,
     write_par,
     write_rhythm,
 )
@@ -48,6 +54,12 @@ from vitae.verify.typst import (
 # silently redesign the family. The explicit `#set list(spacing:)` scales by the same factor as
 # the leading (new leading / original leading), so the family's leading / list-spacing ratio, the
 # prose-vs-bullet rhythm, survives the tune; a file with no explicit list spacing is left alone.
+#
+# FILL ORDER on an under-full page (owner, 2026-11-28): thin facts must not be hidden behind stretched
+# spacing. (1) A missing fact is the agent's job and the message says so first. (2) The body type size
+# grows, but only inside the family's declared range (`body_size_range`): its `page.body` recipe + BODY_SIZE_ROOM,
+# never above BODY_SIZE_MAX. (3) Only then the spacing / leading above, within the caps. (4) Past the caps
+# the tuner restores the file and names the fill it could reach, as the lowered target to propose.
 #
 # If the fill at L* is still under the target, no leading value reaches it: that is the
 # anti-filler clause (SKILL.md rule 5) speaking, the content does not honestly fill that
@@ -160,6 +172,84 @@ def _probe(typ: str, text: str, leading: float, spacing: float, expected: int,
 SPACING_CAP = 1.24     # em; largest shipped paragraph spacing 1.075 x 1.15
 
 
+def body_size_range(typ: str, text: str) -> tuple[float, float] | None:
+    """(recipe size, largest size) in pt the tuner may give the body of `typ`, None when no range is declared.
+
+    The recipe size is the family's `page.body` (design/tables.py, found through the `// FAMILY:` banner); the
+    largest is recipe + BODY_SIZE_ROOM capped at BODY_SIZE_MAX. None when the family is unknown or the text
+    sets no explicit body size: nothing declared, nothing grown."""
+    family = family_from_path(typ)
+    fam = FAMILIES.get(family) if family else None
+    if fam is None or doc_body_size(text) is None:
+        return None
+    recipe = float(fam["page"]["body"].removesuffix("pt"))
+    return recipe, min(recipe + BODY_SIZE_ROOM, BODY_SIZE_MAX)
+
+
+@dataclass(frozen=True)
+class SizeStep:
+    """Outcome of the body-size step: the text to continue from (the input text when no step was taken),
+    the size and the fill it gave, and whether that fill already lands in the target window."""
+    text: str
+    size: float | None
+    fill: int | None
+    won: bool
+
+
+def _size_phase(typ: str, original: str, target: FillTarget, backend: PdfBackend) -> SizeStep:
+    """Step 2 of the fill order: while the page is under `fmin` at the family's neutral rhythm, grow the body size by
+    BODY_SIZE_STEP up to body_size_range's largest. Stops at the first size that is in the window (won), that
+    overshoots `fmax` or that breaks the page count (the previous size is kept). The neutral base is the file with
+    its rhythm brought down to 1.000 when it was stretched above it, so air the file already carries does not
+    hide that the page is thin. A page already in range, or over-full, at the base takes no step."""
+    base = original
+    cur = read_rhythm(original)
+    if cur is not None and cur > 1.0:
+        base = _with_gap_scale(original, 1.0)
+    rng = body_size_range(typ, original)
+    size = doc_body_size(original)
+    if rng is None or size is None:
+        return SizeStep(original, None, None, False)
+    ok, fill = _probe_text(typ, base, target.pages, backend)
+    if not ok or fill is None or fill >= target.fmin:
+        return SizeStep(original, None, None, False)
+    best = SizeStep(original, None, None, False)
+    k = 1
+    while size + k * BODY_SIZE_STEP <= rng[1] + 1e-9:
+        s = round(size + k * BODY_SIZE_STEP, 2)
+        text = write_body_size(base, s)
+        ok, fill = _probe_text(typ, text, target.pages, backend)
+        print("  body size {:g}pt -> {}".format(s, (f"fill {fill}%") if ok else "page count off"))
+        if not ok or fill is None or fill > target.fmax:
+            break
+        best = SizeStep(text, s, fill, fill >= target.fmin)
+        if best.won:
+            break
+        k += 1
+    return best
+
+
+def _size_note(size: float | None) -> str:
+    """The OK-line fragment naming a body size the size step set ('' when it took none)."""
+    return "" if size is None else f" / body size {size:g}pt"
+
+
+def _under_lines(typ: str, target: FillTarget, best_fill: int, size: float | None, cap: float, allow: str) -> str:
+    """The text printed when the page is still under `fmin` after the size and the spacing steps: the missing fact
+    first (the agent's job), what the tuner already stretched, then the lowered target it could reach."""
+    stretched = "" if size is None else f"The tuner tried the body size up to {size:g}pt (the family's own range). "
+    lowered = (f"`verify.py --tune {shlex.quote(typ)} {target.pages} {best_fill} {target.fmax}{allow}` "
+               f"(never below {LOWERED_FILL_FLOOR}%)") if best_fill >= LOWERED_FILL_FLOOR else (
+        f"none: under {LOWERED_FILL_FLOOR}% a fact is missing, or fewer pages")
+    return ("      the page is UNDER-FILLED. 1) A fact is missing, not whitespace: add a real one from the "
+            "candidate's facts (a bullet with a measurable result, a project, a certification), or ASK the "
+            "candidate for it (a project, a course, an award, more detail on a role); never pad or invent. "
+            f"2) {stretched}Body size, rhythm and leading were tried as far as their caps allow "
+            f"(leading {cap:.2f}em at most); do not widen the range. "
+            "3) Only if the facts are exhausted: fewer pages, or lower the target to the fill reachable "
+            f"within the caps ({best_fill}%): {lowered}, and say so to the user.")
+
+
 # PHASE 1 (files with a `#let rhythm = R` line). The family multiplies every pt gap of its section / entry
 # code by `rhythm`, so scaling it (with par spacing and list spacing) stretches ALL inter-block gaps
 # together, and the vertical hierarchy survives. Leading stays at its designed value; only when the
@@ -265,16 +355,27 @@ def _tune(typ: str, target: FillTarget, bounds: LeadingBounds, *,
         return 1, None
     try:
         orig_l0, orig_s0 = cur
-        r_text = original                     # the text the leading bisection starts from
+        grown = _size_phase(typ, original, target, backend)
+        size = grown.size
+        work = grown.text                      # the text every later phase starts from (`original` unless the size grew)
+        if grown.won:
+            _write(typ, work)
+            print(f"OK    wrote body size {size:g}pt (the family's own range) -> fill {grown.fill}% "
+                  f"(target {fmin}-{fmax}%); spacing left as the family designed it")
+            print(f"      now run the gate itself: verify.py {typ} {expected} {fmin} {fmax}{allow}")
+            return 0, footer
+        if size is not None:
+            cur = read_par(work) or cur
+        r_text = work                         # the text the leading bisection starts from
         best_r: float | None = None
-        if read_rhythm(original) is not None:
-            best_r, r_fill = _rhythm_phase(typ, original, expected, fmax, backend)
+        if read_rhythm(work) is not None:
+            best_r, r_fill = _rhythm_phase(typ, work, expected, fmax, backend)
             if r_fill is not None and fmin <= r_fill <= fmax:
-                _write(typ, _with_gap_scale(original, best_r))
-                print(f"OK    wrote rhythm {best_r:.3f} (leading {orig_l0:.3f}em unchanged) -> fill {r_fill}% (target {fmin}-{fmax}%)")
+                _write(typ, _with_gap_scale(work, best_r))
+                print(f"OK    wrote rhythm {best_r:.3f} (leading {orig_l0:.3f}em unchanged){_size_note(size)} -> fill {r_fill}% (target {fmin}-{fmax}%)")
                 print(f"      now run the gate itself: verify.py {typ} {expected} {fmin} {fmax}{allow}")
                 return 0, footer
-            r_text = _with_gap_scale(original, best_r)
+            r_text = _with_gap_scale(work, best_r)
             print(f"rhythm {best_r:.3f} does not reach the target alone; bisecting leading at that rhythm")
             cur = read_par(r_text)
             if cur is None:
@@ -338,18 +439,9 @@ def _tune(typ: str, target: FillTarget, bounds: LeadingBounds, *,
             under = best_fill is not None and best_fill < fmin
             print(f"FAIL  best leading {best:.3f}em / spacing {best + delta:.3f}em -> fill {best_fill}% "
                   f"(target {fmin}-{fmax}%); restored the original {orig_l0:.3f}em/{orig_s0:.3f}em")
-            if under:
+            if under and best_fill is not None:
                 footer = FOOTER_TUNE_UNDER
-                print("      the page is UNDER-FILLED: a fact is missing, not whitespace. "
-                      f"Leading is capped at {cap:.2f}em (never widen the range). Add a real fact "
-                      "from the candidate's facts (a bullet with a measurable result, a "
-                      "project, a certification) — never pad. If the facts are not in "
-                      "hand, ASK the user for them; never invent. Alternative, only if the "
-                      "facts are exhausted: drop to fewer pages or pass a lowered target, "
-                      f"`verify.py {shlex.quote(typ)} {expected} FILL_MIN {fmax}{allow}` (FILL_MIN = the lowest fill the gate "
-                      f"prints, not below {LOWERED_FILL_FLOOR}; a page under {LOWERED_FILL_FLOOR}% has no lowered-target exit: a fact "
-                      "is missing, or fewer pages), and say so to the user."
-                      )
+                print(_under_lines(typ, target, best_fill, size, cap, allow))
             else:
                 if lo_arg is not None and lo_arg <= 0.40 and hi_arg >= 1.40:
                     footer = FOOTER_TUNE_WIDE
@@ -362,9 +454,9 @@ def _tune(typ: str, target: FillTarget, bounds: LeadingBounds, *,
                       "SKILL.md rule 5).")
             return 1, footer
         _write(typ, _with_rhythm(r_text, best, best + delta))
-        print("OK    wrote leading {:.3f}em / spacing {:.3f}em{} -> fill {}% "
+        print("OK    wrote leading {:.3f}em / spacing {:.3f}em{}{} -> fill {}% "
               "(target {}-{}%)".format(best, best + delta,
-                                    "" if best_r is None else f" / rhythm {best_r:.3f}",
+                                    "" if best_r is None else f" / rhythm {best_r:.3f}", _size_note(size),
                                     best_fill, fmin, fmax))
         print(f"      now run the gate itself: verify.py {typ} {expected} {fmin} {fmax}{allow}")
         return 0, footer

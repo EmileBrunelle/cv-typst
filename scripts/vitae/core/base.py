@@ -179,15 +179,12 @@ FOOTER_GATE = ("NEXT  Apply the fix each FAIL above names, then re-run the same 
                 "(recopy it, never edit it).\n" + _NO_READ)
 FOOTER_TUNE = ("NEXT  Run the command printed above (wider range), or add real content / "
                 "change the page count in cv.typ; do not edit leading by hand.\n" + _NO_READ)
-FOOTER_TUNE_UNDER = ("NEXT  The page is under-filled: do not re-run --tune or widen the range "
-                      "(leading is capped). Add a real fact from the candidate's facts (a bullet "
-                      "with a measurable result, a project, a certification); raising the body type size "
-                      "is the same padding, not an alternative; never pad or invent "
-                      "— if the facts are not in hand, ask the user. Only if the facts are "
-                      "exhausted: fewer pages or a lowered target, `verify.py cv.typ PAGES FILL_MIN FILL_MAX` "
-                      "(FILL_MIN = the lowest fill the gate prints, not below "
-                      f"{LOWERED_FILL_FLOOR}; under {LOWERED_FILL_FLOOR}% there is no lowered-target "
-                      "exit: a fact is missing, or fewer pages), and tell the user.\n" + _NO_READ)
+FOOTER_TUNE_UNDER = ("NEXT  The page is under-filled. In this order: (1) a real fact is missing from the page: add one "
+                      "from the candidate's facts (a bullet with a measurable result, a project, a certification) "
+                      "or ASK the candidate for it, never pad or invent; (2) the body size and (3) the spacing "
+                      "were already tried as far as the caps allow, do not re-run --tune or widen the range; "
+                      "(4) only if the facts are exhausted: fewer pages or the lowered target printed above, "
+                      f"never below {LOWERED_FILL_FLOOR}%, and tell the user.\n" + _NO_READ)
 FOOTER_TUNE_NOPAR = ("NEXT  Add the `#set par(leading: Xem, spacing: Yem)` line to cv.typ "
                       "(copy it from the template), then re-run the same command.\n" + _NO_READ)
 FOOTER_TUNE_WIDE = ("NEXT  The range was already wide: do not re-run --tune. Add real content "
@@ -198,6 +195,13 @@ FOOTER_TUNE_WIDE = ("NEXT  The range was already wide: do not re-run --tune. Add
 # may go up to LEADING_WARN (1.00em). Above 1.00em multi-line text (profile summary, wrapped bullets) reads as
 # double-spaced while every mechanical check still passes.
 LEADING_WARN = 1.00    # em; strictly above it the WARN fires
+
+# The tuner's body-size step on an under-full page: a family may grow its declared body size (its `page.body`
+# in design/tables.py) by BODY_SIZE_ROOM pt in BODY_SIZE_STEP pt steps, never above BODY_SIZE_MAX (the gate's
+# own body-size WARN threshold). Without a known family nothing is declared, so nothing is grown.
+BODY_SIZE_ROOM = 0.5   # pt
+BODY_SIZE_STEP = 0.25  # pt
+BODY_SIZE_MAX = 11.0   # pt
 
 # Relative twin: prose leading against bullet spacing. The family-relative form compares the file's
 # leading / list-spacing ratio with the same ratio of its family's shipped default (resume.typ, or

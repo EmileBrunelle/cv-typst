@@ -308,6 +308,48 @@ def doc_par_list_size(text: str) -> tuple[float | None, float | None, float | No
     return lead, lsp, explicit
 
 
+def body_size_span(text: str) -> tuple[int, int] | None:
+    """The span of the number in the last top-level `#set text(size: X pt)` before the body (the one
+    doc_body_size reads), None when there is none. Same top-level scope as doc_par_list_size."""
+    masked = mask_non_markup(text)
+    depth, i, n = 0, 0, len(masked)
+    span: tuple[int, int] | None = None
+    while i < n:
+        j = masked.find("\n", i)
+        j = n if j < 0 else j
+        line = masked[i:j]
+        m = _SET_RE.match(line) if depth == 0 else None
+        if depth == 0 and not m and line.strip() and not re.match(r"#(set|show|import|let)\b", line):
+            break
+        if m:
+            k, d = i + m.end(), 1
+            while k < n and d:
+                d += (masked[k] == "(") - (masked[k] == ")")
+                k += 1
+            if m.group(1) == "text":
+                args = masked[i + m.end():k - 1]
+                sm = _SIZE_ARG.search(args)
+                if sm:
+                    span = (i + m.end() + sm.start(1), i + m.end() + sm.end(1))
+        for ch in line:
+            if ch in "([{":
+                depth += 1
+            elif ch in ")]}" and depth:
+                depth -= 1
+        i = j + 1
+    return span
+
+
+def write_body_size(text: str, size: float) -> str:
+    """`text` with the top-level body text size set to `size` pt (2 decimals, trailing zeros dropped); unchanged
+    when the document sets no explicit body size."""
+    span = body_size_span(text)
+    if span is None:
+        return text
+    number = f"{size:.2f}".rstrip("0").rstrip(".")
+    return text[:span[0]] + number + text[span[1]:]
+
+
 @dataclass(frozen=True)
 class ListRule:
     """One top-level `#set list(... spacing: <number>)`: the span of its number in the text, the unit, the body size

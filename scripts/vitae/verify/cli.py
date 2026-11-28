@@ -55,8 +55,8 @@ UNCHECKED and exit 1 on its own corpus.
 --tune runs the page-fill loop BY BISECTION instead of by hand: it moves the `#set par(leading:, spacing:)`
 declaration (keeping the family's own delta between the two) to the largest rhythm that still holds the expected
 page count, writes the winning values into the file, and reports whether the resulting fill lands in the target. It
-replaces the compile-measure-adjust loop an agent would otherwise run a dozen times per family. It tunes NOTHING
-else: the section gap, the margins and the type sizes are recipe decisions. When no value in range reaches the
+replaces the compile-measure-adjust loop an agent would otherwise run a dozen times per family. On an UNDER-full page it first grows the body size, only inside the family's declared range (recipe + 0.5pt, at most
+11pt). It tunes NOTHING else: the section gap, the margins and the other type sizes are recipe decisions. When no value in range reaches the
 target, it says so rather than inventing one: that is the anti-filler clause (SKILL.md rule 5), and the fix is the
 section gap, real content, or a different page count. But check the RANGE first: the default search is 0.80-1.30x
 the current leading, and a font swap can need a bigger move than that. Pass LEADING_LO/LEADING_HI and re-run before

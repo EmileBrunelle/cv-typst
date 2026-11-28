@@ -17,6 +17,7 @@ from pathlib import Path
 import vitae.fill as measure_fill
 from vitae.core import proc
 from vitae.core.base import (
+    BODY_SIZE_MAX,
     FOOTER_GATE,
     LEADING_ABS_RATIO_WARN,
     LEADING_FAMILY_RATIO_WARN,
@@ -377,7 +378,7 @@ def _leading_warn(typ: str, pages: int = 1) -> str:
 
 
 # Type size is the other way to pad a page: LEADING_WARN's twin for the body size.
-BODY_SIZE_WARN = 11.0   # pt; strictly above it the WARN fires (shipped templates: 10.5pt, margin-index and letter 11pt)
+BODY_SIZE_WARN = BODY_SIZE_MAX   # pt; strictly above it the WARN fires (shipped templates: 10.5pt, margin-index and letter 11pt)
 _BODY_SIZE_WARN = ("WARN  body text {z:g}pt (shipped templates stay at 10.5-11pt; warns above {t:g}pt) — "
                    "the page is padded with type size, not content, and the heading/role/meta "
                    "hierarchy inverts because the template sizes are absolute pt. Bring the body "
