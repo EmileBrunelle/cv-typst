@@ -22,9 +22,9 @@ from vitae.core.base import (
     FOOTER_TUNE_UNDER,
     FOOTER_TUNE_WIDE,
     HEADING_BODY_RATIO,
-    MARGIN_HEADING_FAMILIES,
     LEADING_WARN,
     LOWERED_FILL_FLOOR,
+    MARGIN_HEADING_FAMILIES,
 )
 from vitae.core.env import PdfBackend, preflight
 from vitae.design.tables import FAMILIES
