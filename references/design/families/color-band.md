@@ -2,7 +2,7 @@
 
 Brand/editorial current: a solid colour field carries the identity, the body below is plain black-on-white.
 
-- **Heading device**: heading reversed out **white on a solid accent bar** (full text-width block, `inset: (x: 6pt, y: 2.5pt)`), UPPERCASE 11.5pt bold. No rules anywhere in the document.
+- **Heading device**: heading reversed out **white on a solid accent bar** (full text-width block, `inset: (x: 6pt, y: 2.5pt)`), UPPERCASE 12.1pt bold. No rules anywhere in the document.
 - **Skills block**: two-line rows — small uppercase bold label on its own line, items on the line below (verified: extraction keeps label and values adjacent).
 - **Accent role** (DUOTONE, see core.md § Duotone): hue **A** does backgrounds only — the header band and the heading bars; hue **B** does the dates and the list markers. No other coloured text anywhere.
 - **Icons**: **solid** style in **white**, inside the band — platform marks in white too.

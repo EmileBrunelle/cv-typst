@@ -5,7 +5,7 @@
 // mark+value box, platform marks, generic icon sets).
 #import "../../lib.typ": *
 // vertical rhythm: 1.000 as designed; a tuner stretches every pt gap through it
-#let rhythm = 0.990
+#let rhythm = 0.981
 #let accent = rgb("#1f3a5f")    // hue A — the band + the heading bars
 #let accent2 = rgb("#502d66")   // hue B — the dates + the list markers
 // DUOTONE family (core.md § Duotone): the pair is validated together
@@ -35,13 +35,13 @@
 #let doc-name = "Firstname Lastname"
 #set document(title: doc-name, author: doc-name)
 #set text(font: bodyf, size: 10.5pt, lang: "en", fill: dark, hyphenate: false)
-#set par(justify: false, leading: 0.583em, spacing: 0.637em)
+#set par(justify: false, leading: 0.583em, spacing: 0.631em)
 
 // device: heading reversed out of a solid accent bar, no rules at all
 #let section(t, body, airy: false) = block(breakable: false,
   above: if airy { 19pt * rhythm } else { 14pt * rhythm }, below: 0pt)[
   #block(width: 100%, fill: accent, inset: (x: 6pt, y: 2.5pt))[
-    #text(font: dispf, size: 11.5pt, weight: "bold", fill: white)[#upper(t)]
+    #text(font: dispf, size: 12.1pt, weight: "bold", fill: white)[#upper(t)]
   ]
   #v(8.5pt * rhythm)
   #block(above: 0pt, below: 0pt, width: 100%, body)
@@ -57,7 +57,7 @@
   brk: true, brk-gap: 2pt * rhythm, above: auto, below: 0pt)
 
 #set list(marker: list-marker("dot", accent2, bold: true), indent: 10pt,
-  spacing: 0.760em, body-indent: 6pt)
+  spacing: 0.753em, body-indent: 6pt)
 
 // header: full-width accent band (page 1 only) — lib.typ `masthead` grows with the text
 #masthead(accent, rhythm: rhythm)[

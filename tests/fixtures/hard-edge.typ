@@ -9,7 +9,7 @@
 // unbreakable mark+value box, platform marks, generic icon sets, specialities).
 #import "../../templates/lib.typ": *
 // vertical rhythm: 1.000 as designed; a tuner stretches every pt gap through it
-#let rhythm = 0.996
+#let rhythm = 0.990
 #let accent = rgb("#b3261e")    // hue A — the monogram block + the specialities line
 #let accent2 = rgb("#0f4c5c")   // hue B — the dates, the markers, the icons
 // DUOTONE family (core.md § Duotone): the pair is validated together —
@@ -41,7 +41,7 @@
 #let doc-name = "Firstname Lastname"
 #set document(title: doc-name, author: doc-name)
 #set text(font: bodyf, size: 10.5pt, lang: "en", fill: dark, hyphenate: false)
-#set par(justify: false, leading: 0.529em, spacing: 0.617em)
+#set par(justify: false, leading: 0.529em, spacing: 0.613em)
 
 // DEVICE: the title KNOCKED OUT of a hard black slab, the slab only as wide as
 // its own title — nothing full-width anywhere in the document. Square corners,
@@ -66,7 +66,7 @@
 #let section(t, body, airy: false) = block(width: 100%, breakable: false,
   above: if airy { 26.5pt * rhythm } else { 21.5pt * rhythm }, below: 0pt)[
   #box(fill: dark, inset: (x: 6pt, y: 2.5pt),
-    text(font: dispf, size: 11.5pt, weight: "bold", fill: white)[#upper(t)])
+    text(font: dispf, size: 12.1pt, weight: "bold", fill: white)[#upper(t)])
   #v(12.5pt * rhythm)
   #block(above: 0pt, below: 0pt, width: 100%, body)
 ]
@@ -112,7 +112,7 @@
 // List marker: a hard-bordered SQUARE OUTLINE, drawn (emits no text). Nobody
 // else uses an outlined marker — mono-technical's is filled.
 #set list(marker: bullet-marked(box(width: 4pt, height: 4pt, baseline: -0.5pt,
-    stroke: 1pt + accent2)), indent: 10pt, spacing: 0.729em, body-indent: 7pt)
+    stroke: 1pt + accent2)), indent: 10pt, spacing: 0.725em, body-indent: 7pt)
 
 // HEADER: MONOGRAM + TWO ZONES. A hard-bordered square holds the initials
 // reversed out of hue A, the name sits beside it, then the specialities line
