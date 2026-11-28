@@ -203,13 +203,14 @@
 // the entry was given no date, so "no date marker" is told apart from "a lib
 // without part markers".
 #let head-plain(c) = if type(c) == str { c } else if c == [ ] { " " } else if c.has("text") { c.text } else if c.has("body") { head-plain(c.body) } else if c.has("child") { head-plain(c.child) } else if c.has("children") { c.children.map(head-plain).join("") } else { "" }
-// `expected: true` (entry only) declares a date that is an expected / planned one (a degree not yet earned): the
-// mark then carries `expected` and the date text as `dates`, which verify.py compares with today's year.
+// `expected: true` or `expected: "YYYY-MM"` (entry only) declares a date that is an expected / planned one (a degree
+// not yet earned): the mark then carries `expected` (as given) and the date text as `dates`; verify.py compares them
+// with today (the year for `true`, the month for "YYYY-MM").
 #let head-mark(kind, label, org: none, dated: none, expected: false, dates: none) = context [#metadata((
   kind: kind, text: head-plain(label), org: if org == none { "" } else { head-plain(org) },
   page: here().position().page, x: here().position().x.pt(), y: here().position().y.pt())
   + if dated == none { (:) } else { (dated: dated, anchor: true) }
-  + if expected { (expected: true, dates: if dates == none { "" } else { head-plain(dates) }) } else { (:) }) <vitae-head>]
+  + if expected != false and expected != none { (expected: expected, dates: if dates == none { "" } else { head-plain(dates) }) } else { (:) }) <vitae-head>]
 #let part-mark(kind, c, extra: (:)) = context {
   let p = here().position()
   let m = measure(c)

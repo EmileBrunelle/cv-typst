@@ -1,11 +1,12 @@
 """Checks on what the CV DECLARES through lib.typ arguments: the summary section (`section(.., summary: true)`)
-and an expected date (`entry(.., expected: true)`). They read digits only and no word of any language: what a
+and an expected date (`entry(.., expected: true)` or `expected: "YYYY-MM"`). They read digits only and no word of any language: what a
 script cannot know (which section is the summary, which date is a plan) comes from the declaration.
 
 A leaf under verify: no `import verify`.
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from datetime import date
 
@@ -51,15 +52,33 @@ def check_summary_figures(summary: str, bullets: Sequence[str]) -> list[str]:
             "OR prove it in the bullet, not both" for t in found]
 
 
+_ISO_MONTH = re.compile(r"([0-9]{4})-([0-9]{2})")
+
+
+def _declared_month(value: object) -> tuple[int, int] | None:
+    """(year, month) of an `expected: "YYYY-MM"` declaration; None when it is not one (month outside 1-12 included)."""
+    m = _ISO_MONTH.fullmatch(value) if isinstance(value, str) else None
+    return (int(m[1]), int(m[2])) if m and 1 <= int(m[2]) <= 12 else None
+
+
 def check_expected_past(heads: Sequence[Mark], today: date) -> list[str]:
-    """One message per entry declared `expected` whose latest year is before today's year. Year level only: the
-    same year is never reported (a month is not read), and a date text without a year is not judged."""
+    """One message per entry declared `expected` whose date is already past. `expected: "YYYY-MM"` is judged to the
+    month (a month before today's month is past, the current month is not). `expected: true` is judged at year level
+    only: the latest year of the date text before today's year (the same year is never reported, a month is not read,
+    a date text without a year is not judged). Any other declaration is reported as malformed, never a crash."""
     out: list[str] = []
     for h in heads:
-        if not h.get("expected"):
+        exp = h.get("expected")
+        if exp is None or exp is False:
             continue
-        years = years_in(h.get("dates", ""))
-        if years and max(years) < today.year:
-            out.append(f'entry "{h["text"]}" is declared expected but its date ({h.get("dates", "").strip()}) '
-                       f"is already past ({today.year}) — update it, or drop expected: true once it is done")
+        if exp is True:
+            years = years_in(h.get("dates", ""))
+            if years and max(years) < today.year:
+                out.append(f'entry "{h["text"]}" is declared expected but its date ({h.get("dates", "").strip()}) '
+                           f"is already past ({today.year}) — update it, or drop expected: true once it is done")
+        elif (month := _declared_month(exp)) is None:
+            out.append(f'entry "{h["text"]}": expected: must be true or "YYYY-MM" (got {exp!r})')
+        elif month < (today.year, today.month):
+            out.append(f'entry "{h["text"]}" is declared expected {exp} but that month is already past '
+                       f"({today.year}-{today.month:02d}) — update it, or drop expected once it is done")
     return out

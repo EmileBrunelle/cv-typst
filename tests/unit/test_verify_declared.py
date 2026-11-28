@@ -4,7 +4,13 @@ from datetime import date
 from vitae.core.base import BulletLayout, BulletLine, Extent, Mark, Pos
 from vitae.core.context import VerifyContext
 from vitae.core.level import Level
-from vitae.verify.declared import bullets_outside, check_expected_past, check_summary_figures, section_text
+from vitae.verify.declared import (
+    _declared_month,
+    bullets_outside,
+    check_expected_past,
+    check_summary_figures,
+    section_text,
+)
 from vitae.verify.gates import _expected_past, _has_expected, _has_summary, _summary_figures
 
 TODAY = date(2026, 11, 28)
@@ -97,6 +103,10 @@ def head(text: str, dates: str | None = None) -> Mark:
     return {"text": text} if dates is None else {"text": text, "expected": True, "dates": dates}
 
 
+def month_head(value: bool | str, dates: str = "May 2026") -> Mark:
+    return {"text": "B.Sc.", "expected": value, "dates": dates}
+
+
 def test_expected_year_before_today_is_flagged_and_names_the_entry() -> None:
     w = check_expected_past([head("B.Sc. Physics", "2024 – expected 2025")], TODAY)
     assert len(w) == 1 and "B.Sc. Physics" in w[0] and "2026" in w[0]
@@ -122,6 +132,69 @@ def test_latest_year_decides() -> None:
 
 def test_date_text_without_a_year_is_not_judged() -> None:
     assert check_expected_past([head("A", "soon")], TODAY) == []
+
+
+def test_iso_month_before_today_is_flagged_and_names_entry_and_month() -> None:
+    w = check_expected_past([month_head("2026-05")], TODAY)       # same year: `true` would stay silent
+    assert len(w) == 1 and "B.Sc." in w[0] and "2026-05" in w[0] and "2026-11" in w[0]
+
+
+def test_iso_month_equal_to_today_month_is_silent() -> None:
+    assert check_expected_past([month_head("2026-11")], TODAY) == []
+
+
+def test_iso_month_after_today_is_silent() -> None:
+    assert check_expected_past([month_head("2026-12"), month_head("2027-01"), month_head("2030-05")], TODAY) == []
+
+
+def test_iso_month_judged_across_the_year_boundary() -> None:
+    jan = date(2026, 1, 15)
+    assert len(check_expected_past([month_head("2025-12")], jan)) == 1
+    assert check_expected_past([month_head("2026-01")], jan) == []
+    assert check_expected_past([month_head("2026-02")], jan) == []
+    assert len(check_expected_past([month_head("2025-12")], date(2026, 12, 31))) == 1
+    assert check_expected_past([month_head("2026-12")], date(2026, 12, 31)) == []
+
+
+def test_iso_month_ignores_the_date_text() -> None:
+    assert check_expected_past([month_head("2027-01", "2019")], TODAY) == []
+    assert len(check_expected_past([month_head("2026-05", "")], TODAY)) == 1
+
+
+def test_true_stays_year_level_next_to_iso_heads() -> None:
+    got = check_expected_past([head("Y", "May 2026"), head("Z", "2025"), month_head("2026-05")], TODAY)
+    assert len(got) == 2 and '"Z"' in got[0] and "B.Sc." in got[1]
+
+
+def test_undeclared_or_false_head_does_not_stop_the_scan() -> None:
+    got = check_expected_past([head("Analyst"), month_head(False), month_head("2026-05")], TODAY)
+    assert len(got) == 1 and "2026-05" in got[0]
+
+
+def test_year_message_shows_the_date_text_trimmed() -> None:
+    w = check_expected_past([head("A", "  2024 – expected 2025 ")], TODAY)
+    assert "(2024 – expected 2025)" in w[0]
+
+
+def test_expected_true_without_a_date_text_is_not_judged() -> None:
+    h: Mark = {"text": "A", "expected": True}
+    assert check_expected_past([h], TODAY) == []
+
+
+def test_false_declaration_is_not_judged() -> None:
+    assert check_expected_past([month_head(False, "2001")], TODAY) == []
+
+
+def test_malformed_declaration_is_reported_never_a_crash() -> None:
+    for bad in ("2026-13", "2026-00", "2026-5", "26-05", "2026/05", "2026-05-01", " 2026-05", "May 2026", "", "true",
+                "２０２６-０５"):
+        w = check_expected_past([month_head(bad)], TODAY)
+        assert len(w) == 1 and 'expected: must be true or "YYYY-MM"' in w[0] and "B.Sc." in w[0], bad
+
+
+def test_non_string_declaration_is_not_a_month() -> None:
+    assert _declared_month(5) is None and _declared_month(None) is None and _declared_month(True) is None
+    assert _declared_month("2026-05") == (2026, 5) and _declared_month("0001-12") == (1, 12)
 
 
 # ---- the gate adapter: summary bounded in the extraction, bullets read from their located lines
@@ -170,6 +243,13 @@ def test_expected_gate_warns_through_the_context_with_the_injected_date() -> Non
     got = _expected_past(ctx, TODAY)
     assert len(got) == 1 and got[0][0] is Level.WARN and "B.Sc." in got[0][1]
     assert _expected_past(ctx, date(2024, 6, 1)) == []
+
+
+def test_expected_gate_judges_an_iso_month_with_the_injected_date() -> None:
+    h: Mark = {"text": "B.Sc.", "kind": "entry", "expected": "2026-05", "dates": "May 2026"}
+    ctx = VerifyContext(typ="", pdf="", txt="", src="", backend=None, heads=[h])
+    assert _has_expected(ctx)
+    assert len(_expected_past(ctx, TODAY)) == 1 and _expected_past(ctx, date(2026, 5, 31)) == []
 
 
 def test_expected_gate_does_not_apply_without_a_declaration() -> None:

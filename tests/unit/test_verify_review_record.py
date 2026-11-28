@@ -236,19 +236,19 @@ def test_layout_line_is_required(tmp_path, line):
 
 
 @pytest.mark.parametrize("layout", ["subagent", "other-model", "other-model gemini", "selfish", "user please", "not run", "later",
-                                    "not run (no redesign) maybe"])
+                                    "not run (no redesign) maybe", "none", "none (no image)", "none (no image input) ok"])
 def test_layout_must_be_a_whole_documented_form(tmp_path, layout):
     """Mutation: a prefix match (`startswith`) accepts all of these and fails this test."""
     assert any("`layout:`" in m for m in _fails(_check(tmp_path, COMPACT.replace("not run (no redesign)", layout))))
 
 
-@pytest.mark.parametrize("layout", ["self", "subagent opus", "user", "not run (no redesign)",
+@pytest.mark.parametrize("layout", ["self", "subagent opus", "user", "not run (no redesign)", "none (no image input)",
                                     "SELF", "Subagent Opus  "])
 def test_every_documented_layout_form_is_accepted_without_sub_agents(tmp_path, layout):
     _passes(_check(tmp_path, COMPACT.replace("not run (no redesign)", layout)))
 
 
-@pytest.mark.parametrize("layout", ["subagent opus", "user"])
+@pytest.mark.parametrize("layout", ["subagent opus", "user", "none (no image input)"])
 def test_sub_agents_accept_a_real_layout_review(tmp_path, layout):
     _passes(_check(tmp_path, GOOD.replace("subagent haiku", layout)))
 
@@ -697,7 +697,7 @@ def test_failure_messages_read_as_the_instruction_the_agent_acts_on(tmp_path):
                    "(`-`, `*` or `1.`), each ending `→ applied` or `→ rejected: <reason>`")
     (msg,) = _fails(_check(tmp_path, GOOD.replace("subagent haiku", "later")))
     assert msg == ("review record: `layout:` must be one of subagent <model> | self | user | "
-                   "not run (no redesign) (got 'later')")
+                   "none (no image input) | not run (no redesign) (got 'later')")
     (msg,) = _fails(_check(tmp_path, GOOD.replace("subagent haiku", "self")))
     assert msg == ("review record: `layout:` with `runtime: sub-agents` must be subagent <model> | "
                    "user — the layout reviewer always runs on the full path (got 'self')")

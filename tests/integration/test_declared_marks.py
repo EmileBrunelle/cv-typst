@@ -15,7 +15,8 @@ SRC = ('#import "lib.typ": *\n#set page(width: 14cm, height: 12cm, margin: 2cm)\
        '#let section = wd-section((t, body, airy: false) => block[#strong(t) #body])\n'
        '#section("About", summary: true)[Cut costs by 40%.]\n'
        '#section("Work")[#entry("Analyst", "Acme", "2020 – 2022", none)]\n'
-       '#section("School")[#entry("B.Sc. Physics", "McGill", "2021 – 2024", none, expected: true)]\n')
+       '#section("School")[#entry("B.Sc. Physics", "McGill", "2021 – 2024", none, expected: true)]\n'
+       '#section("Later")[#entry("M.Sc.", "McGill", "May 2026", none, expected: "2026-05")]\n')
 
 
 def test_declared_arguments_reach_the_marks(toolchain: str, tmp_path: Path) -> None:
@@ -35,3 +36,8 @@ def test_declared_arguments_reach_the_marks(toolchain: str, tmp_path: Path) -> N
     assert "expected" not in heads["Analyst"]
     got = check_expected_past(list(heads.values()), date(2026, 1, 1))
     assert len(got) == 1 and "B.Sc. Physics" in got[0]
+    iso = heads["M.Sc."]
+    assert iso.get("expected") == "2026-05" and "2026" in iso.get("dates", "")
+    assert check_expected_past([iso], date(2026, 5, 31)) == []
+    late = check_expected_past([iso], date(2026, 6, 1))
+    assert len(late) == 1 and "M.Sc." in late[0]
