@@ -4,6 +4,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Ve
 
 ## Unreleased
 
+- Verify: the placeholder gate WARNs on a page token holding 4 or more `X`/`x` in a row (`Permit no. 2018-XXXX`, seen in four bench runs): ask the candidate for the real value or leave the item off.
 - Verify: `expected:` also takes an ISO month (`expected: "2026-05"`): the expected-past WARN is then month-precise (a month before the current one; the current month is silent); `expected: true` stays year-level, a malformed value is a WARN. lib.typ changed (re-copy it).
 - Visual pass for unattended runs: routes are now sub-agent (same model/provider), self, user (interactive runs only), else `Visual pass: none (no image input)` with the unchecked L-items reported; the review record's `layout:` accepts `none (no image input)` too.
 - Tune: on an under-full page `--tune` fills in this order: a missing fact (the message names it first), then the body size (0.25pt steps, inside the family's declared range: `page.body` + 0.5pt, at most 11pt, and at most heading size / 1.15; no step when the heading size cannot be read), then rhythm and leading within the existing caps, otherwise it restores the file and prints the fill it reached as the lowered target to propose. In-range and over-full pages behave as before.

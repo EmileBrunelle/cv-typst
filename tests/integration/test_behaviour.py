@@ -88,6 +88,16 @@ def test_raw_template_fails_placeholders(check: Check, py: str, scratch: Path) -
         raw.with_suffix(".pdf").unlink(missing_ok=True)
 
 
+def test_mask_placeholder_warns_on_a_real_compile(check: Check, py: str, scratch: Path) -> None:
+    """A masked value printed on the page (`2018-XXXX`) is a WARN from the placeholder gate, not a FAIL."""
+    d = scratch / "mask-placeholder"
+    d.mkdir()
+    (d / "cv.typ").write_text('#set document(title: "Test CV")\n#set page(width: 400pt, height: 200pt)\nPermit no. 2018-XXXX\n', encoding="utf-8")
+    r = check("mask-placeholder", [py, "-I", "scripts/verify.py", d / "cv.typ", 1])
+    assert grep(r.output, r'^WARN  a placeholder is on the page: "2018-XXXX"'), f"no mask WARN\n{r.output}"
+    assert not grep(r.output, r"^FAIL  template placeholder"), r.output
+
+
 def _fill_samples(src: str) -> str:
     """The template's samples filled with plain text, so the placeholder gate does not decide (written for swiss-grid)."""
     from vitae.verify import placeholders

@@ -479,3 +479,50 @@ def test_no_template_hardcodes_a_platform_handle(typ):
     src = typ.read_text(encoding="utf-8")
     assert "linkedin.com/in/handle" not in src
     assert "github.com/handle" not in src
+
+
+@pytest.mark.parametrize("text, tokens", [
+    ("Permit no. 2018-XXXX", ["2018-XXXX"]),
+    ("XXXXX", ["XXXXX"]),
+    ("ref xxxx.", ["xxxx"]),
+    ("(XXXXXX)", ["XXXXXX"]),
+    ("XXXX XXXX 2018-XXXX", ["XXXX", "2018-XXXX"]),   # deduplicated, first-seen order
+    ("XXX", []),
+    ("xxx-xxx", []),
+    ("XXIII XXX XXXIX", []),
+    ("Xx xX Xxx", []),
+    ("Xxxx", ["Xxxx"]),                              # the boundary is the run length, case-free
+])
+def test_mask_tokens(text, tokens):
+    assert placeholders.mask_tokens(text) == tokens
+
+
+def test_mask_run_is_judged_inside_one_token():
+    assert placeholders.mask_tokens("XX XX") == []
+    assert placeholders.mask_tokens("XXXX") == ["XXXX"]
+    assert placeholders.mask_tokens("XXX\fXXX") == []
+
+
+def test_mask_on_the_page_is_a_warn_naming_the_token(tmp_path):
+    out = placeholders.check_placeholders(_ctx(tmp_path, "Permit no. 2018-XXXX"))
+    assert [lvl for lvl, _ in out] == [Level.WARN]
+    assert '"2018-XXXX"' in out[0][1] and "ask the candidate" in out[0][1] and "leave the item off" in out[0][1]
+
+
+def test_roman_numeral_and_short_run_are_silent(tmp_path):
+    assert _levels(_ctx(tmp_path, "Chapter XXIII, section XXX, ref xxx-xxx")) == []
+
+
+def test_mask_warns_come_last_and_list_is_capped(tmp_path):
+    body = "\\[note here\\] " + " ".join(f"AAXXXX{i}" for i in range(7))
+    out = placeholders.check_placeholders(_ctx(tmp_path, body))
+    assert [lvl for lvl, _ in out] == [Level.WARN, Level.WARN]
+    assert out[0][1].startswith("bracketed text") and out[1][1].startswith("a placeholder is on the page")
+    assert "AAXXXX0" in out[1][1] and "AAXXXX4" in out[1][1] and "AAXXXX5" not in out[1][1] and "(+2 more)" in out[1][1]
+
+
+def test_mask_in_the_facts_is_not_reported_twice(tmp_path):
+    from vitae.verify.text import check_facts_coverage
+    ctx = _ctx(tmp_path, "Permit no. 2018-XXXX")
+    assert check_facts_coverage(ctx.txt, "Permit 2018-XXXX (fictional)\n") == []
+    assert len(placeholders.check_placeholders(ctx)) == 1

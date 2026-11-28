@@ -2,7 +2,9 @@
 
 FAIL on a literal placeholder of the templates (the list is read off templates/**/*.typ, so it follows
 them: bracketed spans like `[Mon YYYY]`, the sample email / phone / handles / name). WARN on any other
-`[...]` span with a letter: it can be legitimate, the agent decides. No wording heuristic, no language.
+`[...]` span with a letter: it can be legitimate, the agent decides. WARN on a run of 4 or more `X`/`x` inside a
+page token (`2018-XXXX`): a mask is no word of any language and no Roman numeral (3 at most). No wording heuristic,
+no language.
 """
 from __future__ import annotations
 
@@ -119,6 +121,16 @@ def _covered(squashed: str, keys: set[str]) -> bool:
     return any(k in squashed for k in keys)
 
 
+# 4 is the least that no word and no Roman numeral reaches (`XXX` = 30); so no language data is read.
+_MASK = re.compile(r"[Xx]{4,}")
+_TOKEN_EDGE = ".,;:!?()[]{}\"'\u2018\u2019\u201c\u201d"
+
+
+def mask_tokens(txt: str) -> list[str]:
+    """The page tokens (whitespace-split, edge punctuation trimmed) holding a run of 4+ `X`/`x`, first-seen order."""
+    return list(dict.fromkeys(t for raw in txt.split() if _MASK.search(t := raw.strip(_TOKEN_EDGE))))
+
+
 def check_placeholders(ctx: VerifyContext, templates: Path = TEMPLATES) -> list[Finding]:
     flat = _fold(ctx.txt)
     known = placeholders_from(templates)
@@ -143,4 +155,9 @@ def check_placeholders(ctx: VerifyContext, templates: Path = TEMPLATES) -> list[
     if others:
         shown = ", ".join(f'"{o}"' for o in others[:5]) + (f" (+{len(others) - 5} more)" if len(others) > 5 else "")
         out.append((Level.WARN, f"bracketed text in the extraction: {shown} — a placeholder left over, or intended?"))
+    masks = mask_tokens(ctx.txt)
+    if masks:
+        shown = ", ".join(f'"{t}"' for t in masks[:5]) + (f" (+{len(masks) - 5} more)" if len(masks) > 5 else "")
+        out.append((Level.WARN, f"a placeholder is on the page: {shown} — ask the candidate for the real value or leave the item off "
+                                "(the report lists it as a question)"))
     return out
