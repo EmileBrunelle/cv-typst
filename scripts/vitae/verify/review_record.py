@@ -143,13 +143,10 @@ def check_review_record(typ: str, sources: tuple[str, ...] | list[str] = (), pan
         fails.append(f"review record: `cv:` must list {cv_name} (one record per CV set, comma-separated basenames; "
                      f"got {', '.join(covered) or 'nothing'})")
     layout = _field(lines, "layout") or ""
+    layout_none = runtime == "sub-agents" and layout.lower().startswith("none")
     if not _LAYOUT.fullmatch(layout):
         fails.append("review record: `layout:` must be one of subagent <model> | self | user | "
                      f"none (no image input) | not run (no redesign) (got {layout or 'nothing'!r})")
-    elif runtime == "sub-agents" and layout.lower().startswith("none"):
-        fails.append("review record: `layout:` with `runtime: sub-agents` cannot be `none (no image input)` — the layout "
-                     "reviewer runs as a sub-agent (subagent <model>, or user when interactive); `none (no image input)` is "
-                     f"only for a runtime with no sub-agent tool and no image input (got {layout!r})")
     elif runtime == "sub-agents" and layout.lower().startswith(("self", "not run")):
         fails.append("review record: `layout:` with `runtime: sub-agents` must be subagent <model> | "
                      f"user — the layout reviewer always runs on the full path (got {layout!r})")
@@ -173,6 +170,10 @@ def check_review_record(typ: str, sources: tuple[str, ...] | list[str] = (), pan
     if fails:
         return [(Level.FAIL, f) for f in fails]
     out: list[Finding] = []
+    if layout_none:
+        out.append((Level.WARN, "review record: `layout: none (no image input)` on a sub-agent runtime is self-declared: no one "
+                                "in the run can see images, so the layout review was not run — check the render yourself before "
+                                "sending"))
     if applied + rejected == 0:
         out.append((Level.WARN, "review record lists no findings"))
     out.append((Level.INFO, f"review record: runtime {runtime}, {len(personas)} personas, "

@@ -254,12 +254,23 @@ def test_sub_agents_accept_a_real_layout_review(tmp_path, layout):
 
 
 @pytest.mark.parametrize("layout", ["none (no image input)", "None (No Image Input)"])
-def test_sub_agents_reject_none_with_an_actionable_message(tmp_path, layout):
-    """Mutation: dropping the `none` branch accepts it; a message without the sub-agent rule fails the text check."""
-    (msg,) = _fails(_check(tmp_path, GOOD.replace("subagent haiku", layout)))
-    assert msg == ("review record: `layout:` with `runtime: sub-agents` cannot be `none (no image input)` — the layout "
-                   "reviewer runs as a sub-agent (subagent <model>, or user when interactive); `none (no image input)` is "
-                   f"only for a runtime with no sub-agent tool and no image input (got {layout!r})")
+def test_sub_agents_accept_none_with_a_self_declared_warn(tmp_path, layout):
+    """Mutation: a FAIL here is the dead end (a sub-agent runtime where no one sees images); no WARN hides the declaration."""
+    out = _check(tmp_path, GOOD.replace("subagent haiku", layout))
+    assert not _fails(out)
+    (msg,) = [m for lvl, m in out if lvl == Level.WARN and "layout:" in m]
+    assert msg == ("review record: `layout: none (no image input)` on a sub-agent runtime is self-declared: no one in the run "
+                   "can see images, so the layout review was not run — check the render yourself before sending")
+
+
+def test_sub_agents_none_warn_is_absent_for_a_real_layout_review(tmp_path):
+    out = _check(tmp_path, GOOD)
+    assert not [m for lvl, m in out if lvl == Level.WARN and "layout:" in m]
+
+
+def test_layout_report_line_echoes_none_on_a_sub_agent_runtime(tmp_path):
+    _record(tmp_path, GOOD.replace("subagent haiku", "none (no image input)"))
+    assert layout_report_line(str(_cv(tmp_path))) == "Layout review: none (no image input)"
 
 
 @pytest.mark.parametrize("layout", ["self", "not run (no redesign)", "Self"])
