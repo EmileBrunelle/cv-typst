@@ -61,24 +61,57 @@ def _declared_month(value: object) -> tuple[int, int] | None:
     return (int(m[1]), int(m[2])) if m and 1 <= int(m[2]) <= 12 else None
 
 
-def check_expected_past(heads: Sequence[Mark], today: date) -> list[str]:
+def _judge(h: Mark, today: date) -> tuple[str, bool] | None:
+    """(message, is_malformed) for an entry declared `expected` that is past-date or malformed; None otherwise."""
+    exp = h.get("expected")
+    if exp is None or exp is False:
+        return None
+    if exp is True:
+        years = years_in(h.get("dates", ""))
+        if years and max(years) < today.year:
+            return (f'entry "{h["text"]}" is declared expected but its date ({h.get("dates", "").strip()}) '
+                    f"is already past ({today.year}) — if the facts do not say whether it is done, ask the candidate and record the question as `asked:` in review.md; then update it, or drop expected: true once it is done"), False
+        return None
+    if (month := _declared_month(exp)) is None:
+        return f'entry "{h["text"]}": expected: must be true or "YYYY-MM" (got {exp!r})', True
+    if month < (today.year, today.month):
+        return (f'entry "{h["text"]}" is declared expected {exp} but that month is already past '
+                f"({today.year}-{today.month:02d}) — if the facts do not say whether it is done, ask the candidate and record the question as `asked:` in review.md; then update it, or drop expected once it is done"), False
+    return None
+
+
+def _matches(text: str, raw: str) -> bool:
+    """Whether the raw `asked:` value `<role> — <question>` starts with the entry text (stripped), ` — `, and a question."""
+    prefix = text.strip() + " — "
+    return raw.startswith(prefix) and bool(raw[len(prefix):].strip())
+
+
+def asked_texts(heads: Sequence[Mark], asked: frozenset[str]) -> frozenset[str]:
+    """The (stripped) texts of the entries the raw `asked:` values are about. Each value belongs to the LONGEST text
+    among the entries declared `expected` that it matches (a role may itself hold ` — `: `Engineer — Acme — q` is about
+    `Engineer — Acme`, not `Engineer`); a value matching none is about no entry (stale)."""
+    texts = {h["text"].strip() for h in heads if h.get("expected")}
+    return frozenset(best for raw in asked if (best := max((t for t in texts if _matches(t, raw)), key=len, default="")))
+
+
+def check_expected_past(heads: Sequence[Mark], today: date, asked: frozenset[str] = frozenset()) -> list[str]:
     """One message per entry declared `expected` whose date is already past. `expected: "YYYY-MM"` is judged to the
     month (a month before today's month is past, the current month is not). `expected: true` is judged at year level
     only: the latest year of the date text before today's year (the same year is never reported, a month is not read,
-    a date text without a year is not judged). Any other declaration is reported as malformed, never a crash."""
-    out: list[str] = []
-    for h in heads:
-        exp = h.get("expected")
-        if exp is None or exp is False:
-            continue
-        if exp is True:
-            years = years_in(h.get("dates", ""))
-            if years and max(years) < today.year:
-                out.append(f'entry "{h["text"]}" is declared expected but its date ({h.get("dates", "").strip()}) '
-                           f"is already past ({today.year}) — if the facts do not say whether it is done, ask the candidate; then update it, or drop expected: true once it is done")
-        elif (month := _declared_month(exp)) is None:
-            out.append(f'entry "{h["text"]}": expected: must be true or "YYYY-MM" (got {exp!r})')
-        elif month < (today.year, today.month):
-            out.append(f'entry "{h["text"]}" is declared expected {exp} but that month is already past '
-                       f"({today.year}-{today.month:02d}) — if the facts do not say whether it is done, ask the candidate; then update it, or drop expected once it is done")
-    return out
+    a date text without a year is not judged). Any other declaration is reported as malformed, never a crash. A
+    past-date entry that `is_asked` (a question recorded as `asked:` in review.md) is not reported; a malformed
+    declaration always is."""
+    mine = asked_texts(heads, asked)
+    judged = (_judge(h, today) for h in heads)
+    return [j[0] for h, j in zip(heads, judged, strict=True) if j and (j[1] or h["text"].strip() not in mine)]
+
+
+def pending_asked(heads: Sequence[Mark], today: date, asked: frozenset[str]) -> list[str]:
+    """The texts of past-date entries (never malformed ones) whose question is recorded as `asked:`."""
+    mine = asked_texts(heads, asked)
+    return [h["text"] for h in heads if (j := _judge(h, today)) and not j[1] and h["text"].strip() in mine]
+
+
+def stale_asked(heads: Sequence[Mark], asked: frozenset[str]) -> list[str]:
+    """The raw `asked:` values that match no entry with `expected:` set: stale or misspelled."""
+    return sorted(raw for raw in asked if not asked_texts(heads, frozenset({raw})))

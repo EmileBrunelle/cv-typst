@@ -44,7 +44,7 @@ from vitae.verify.pdf import (
     word_boxes,
 )
 from vitae.verify.registry import note_extraction, run_gates
-from vitae.verify.review_record import check_review_record, layout_report_line
+from vitae.verify.review_record import asked_report_lines, check_review_record, layout_report_line, visual_report_line
 from vitae.verify.source import drawn_fill, fill_args_ok
 from vitae.verify.typst import doc_body_size, doc_par_list
 
@@ -624,6 +624,10 @@ def _check_cv(typ: str, target: PageTarget, *, facts: str | None = None, allow_p
         layout = layout_report_line(typ) if record else None   # step-7 report line from review.md: pasted, never retyped
         if layout:
             print(layout)
+        if record:
+            for extra in (visual_report_line(typ), *asked_report_lines(typ)):   # step-6 and open-question lines, same rule
+                if extra:
+                    print(extra)
         if lead_warn:        # repeated after PASS so a green run does not bury them
             print(lead_warn)
         if size_warn:

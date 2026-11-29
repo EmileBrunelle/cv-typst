@@ -9,6 +9,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Ve
 - Tests: fixed an order-dependent test: `test_family_files_format` cached a mutable dict that one test mutated; the cache is now read-only.
 - New `tests/mutation_gate.sh`: a local pre-push mutation gate on the modules changed since the last tag (never run in CI). It is bounded by wall-clock time because mutmut 3.8.1's per-mutant timeout is CPU time only.
 - Verify: the expected-past WARN now tells the agent to ask the candidate when the facts do not say whether the entry is done.
+- Verify: `review.md` takes a repeatable `asked: <entry role> — <question>` field; an entry declared `expected` whose question is recorded there no longer WARNs as past (the gate prints an INFO that the question is pending), a stale role WARNs, a malformed line FAILs, and the gate prints a ready-to-copy `Open question:` line for the report.
+- Verify: `review.md` requires a `visual:` field (step 6's `Visual pass` route), validated like `layout:`; two different sub-agent models in `visual:` and `layout:` WARN, and the gate prints a ready-to-copy `Visual pass:` line next to `Layout review:`.
+- **Breaking:** an existing `review.md` now needs a `visual:` line: the final verify FAILs without it (copy the value of step 6's `Visual pass:`).
 - Dependencies: `hypothesis` 6.170.17 to 6.170.23.
 
 ## 0.14.0 - 2026-11-28

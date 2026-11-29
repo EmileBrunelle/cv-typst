@@ -1,6 +1,8 @@
 """Checks on declared lib.typ arguments: a summary figure repeated in a bullet, an `expected` date already past."""
 from datetime import date
+from pathlib import Path
 
+import pytest
 from vitae.core.base import BulletLayout, BulletLine, Extent, Mark, Pos
 from vitae.core.context import VerifyContext
 from vitae.core.level import Level
@@ -9,7 +11,9 @@ from vitae.verify.declared import (
     bullets_outside,
     check_expected_past,
     check_summary_figures,
+    pending_asked,
     section_text,
+    stale_asked,
 )
 from vitae.verify.gates import _expected_past, _has_expected, _has_summary, _summary_figures
 
@@ -255,3 +259,107 @@ def test_expected_gate_judges_an_iso_month_with_the_injected_date() -> None:
 def test_expected_gate_does_not_apply_without_a_declaration() -> None:
     assert not _has_expected(_heads_ctx(False))
     assert not _has_expected(VerifyContext(typ="", pdf="", txt="", src="", backend=None))
+
+
+# ---- asked: a recorded question to the candidate clears the WARN
+def test_asked_role_clears_the_warn_for_that_entry_only() -> None:
+    heads: list[Mark] = [month_head("2026-05"), {"text": "M.Sc.", "expected": True, "dates": "2024"}]
+    got = check_expected_past(heads, TODAY, frozenset({"B.Sc. — q?"}))
+    assert len(got) == 1 and "M.Sc." in got[0]
+
+
+@pytest.mark.parametrize("role", ["b.sc.", "B.Sc. (Hons)", "B.Sc", "The B.Sc.", ""])
+def test_near_miss_role_does_not_clear_the_warn(role: str) -> None:
+    assert len(check_expected_past([month_head("2026-05")], TODAY, frozenset({f"{role} — q?"}))) == 1
+
+
+def test_asked_role_is_compared_after_strip_of_the_head_text() -> None:
+    h: Mark = {"text": " B.Sc. ", "expected": "2026-05", "dates": ""}
+    assert check_expected_past([h], TODAY, frozenset({"B.Sc. — q?"})) == []
+
+
+def test_stale_asked_lists_roles_without_an_expected_head() -> None:
+    heads: list[Mark] = [month_head("2026-05"), {"text": "Analyst"}, {"text": "Gone", "expected": False}]
+    assert stale_asked(heads, frozenset({"B.Sc. — q", "Analyst — q", "Gone — q", "b.sc. — q"})) == ["Analyst — q", "Gone — q", "b.sc. — q"]
+    assert stale_asked(heads, frozenset({"B.Sc. — q?"})) == []
+
+
+def _asked_ctx(tmp_path: Path, record: str | None, heads: list[Mark]) -> VerifyContext:
+    typ = tmp_path / "cv.typ"
+    typ.write_text("x", encoding="utf-8")
+    if record is not None:
+        (tmp_path / "review.md").write_text(record, encoding="utf-8")
+    return VerifyContext(typ=str(typ), pdf="", txt="", src="", backend=None, heads=heads)
+
+
+def test_gate_asked_entry_gives_no_warn_but_a_pending_info(tmp_path: Path) -> None:
+    ctx = _asked_ctx(tmp_path, "asked: B.Sc. — Did you graduate in May?\n## Findings\n", [month_head("2026-05")])
+    got = _expected_past(ctx, TODAY)
+    assert [lvl for lvl, _ in got] == [Level.INFO]
+    assert 'question about "B.Sc." is pending' in got[0][1] and "open questions" in got[0][1]
+
+
+def test_gate_asked_entry_not_yet_past_adds_no_note(tmp_path: Path) -> None:
+    ctx = _asked_ctx(tmp_path, "asked: B.Sc. — q?\n", [month_head("2026-12")])
+    assert _expected_past(ctx, TODAY) == []
+
+
+def test_gate_near_miss_role_still_warns_and_the_asked_line_is_stale(tmp_path: Path) -> None:
+    ctx = _asked_ctx(tmp_path, "asked: b.sc. — q?\n", [month_head("2026-05")])
+    got = _expected_past(ctx, TODAY)
+    assert [lvl for lvl, _ in got] == [Level.WARN, Level.WARN]
+    assert "already past" in got[0][1] and '`asked:` line "b.sc. — q?" matches no entry' in got[1][1]
+
+
+def test_gate_asked_without_any_expected_entry_is_stale_and_applies(tmp_path: Path) -> None:
+    ctx = _asked_ctx(tmp_path, "asked: B.Sc. — q?\n", [{"text": "B.Sc.", "kind": "entry"}])
+    assert _has_expected(ctx)
+    got = _expected_past(ctx, TODAY)
+    assert len(got) == 1 and got[0][0] is Level.WARN and "stale or misspelled" in got[0][1]
+
+
+def test_gate_without_record_or_asked_behaves_as_before(tmp_path: Path) -> None:
+    ctx = _asked_ctx(tmp_path, None, [month_head("2026-05")])
+    assert len(_expected_past(ctx, TODAY)) == 1
+    assert not _has_expected(_asked_ctx(tmp_path, "runtime: none\n", [{"text": "B.Sc.", "kind": "entry"}]))
+
+
+def test_malformed_expected_keeps_its_warn_even_when_asked(tmp_path: Path) -> None:
+    h = month_head("2026-5")
+    assert len(check_expected_past([h], TODAY, frozenset({"B.Sc. — q?"}))) == 1
+    ctx = _asked_ctx(tmp_path, "asked: B.Sc. — q?\n", [h])
+    got = _expected_past(ctx, TODAY)
+    assert [lvl for lvl, _ in got] == [Level.WARN] and 'expected: must be true or "YYYY-MM"' in got[0][1]
+
+
+def test_role_holding_an_em_dash_matches_its_asked_line(tmp_path: Path) -> None:
+    h: Mark = {"text": "Engineer — Acme", "expected": "2026-05", "dates": ""}
+    assert check_expected_past([h], TODAY, frozenset({"Engineer — Acme — Still there?"})) == []
+    assert len(check_expected_past([h], TODAY, frozenset({"Engineer — Still there?"}))) == 1
+    ctx = _asked_ctx(tmp_path, "asked: Engineer — Acme — Still there?\n", [h])
+    assert [lvl for lvl, _ in _expected_past(ctx, TODAY)] == [Level.INFO]
+
+
+def test_question_holding_an_em_dash_still_matches() -> None:
+    assert check_expected_past([month_head("2026-05")], TODAY, frozenset({"B.Sc. — Done — or not?"})) == []
+
+
+def test_role_alone_without_a_question_never_matches() -> None:
+    assert len(check_expected_past([month_head("2026-05")], TODAY, frozenset({"B.Sc. — "}))) == 1
+    assert len(check_expected_past([month_head("2026-05")], TODAY, frozenset({"B.Sc."}))) == 1
+
+
+def test_asked_line_belongs_to_the_longest_matching_entry(tmp_path: Path) -> None:
+    short: Mark = {"text": "Engineer", "expected": "2026-05", "dates": ""}
+    long_: Mark = {"text": "Engineer — Acme", "expected": "2026-05", "dates": ""}
+    both = [short, long_]
+    got = check_expected_past(both, TODAY, frozenset({"Engineer — Acme — q?"}))
+    assert len(got) == 1 and '"Engineer"' in got[0] and "Acme" not in got[0]
+    assert pending_asked(both, TODAY, frozenset({"Engineer — Acme — q?"})) == ["Engineer — Acme"]
+    got = check_expected_past(both, TODAY, frozenset({"Engineer — q?"}))
+    assert len(got) == 1 and '"Engineer — Acme"' in got[0]
+    assert pending_asked(both, TODAY, frozenset({"Engineer — q?"})) == ["Engineer"]
+    ctx = _asked_ctx(tmp_path, "asked: Engineer — Acme — q?\n", both)
+    got = _expected_past(ctx, TODAY)
+    assert [lvl for lvl, _ in got] == [Level.WARN, Level.INFO] and "Engineer — Acme" in got[1][1]
+    assert stale_asked(both, frozenset({"Engineer — Acme — q?", "Nobody — q"})) == ["Nobody — q"]

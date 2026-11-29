@@ -94,7 +94,7 @@ def run(workdir):
     res["sweep"] = [rc, "expects 2 90 99" in out]
 
     _write(p("review.md"), "runtime: sub-agents\ncv: cv.typ\npersonas: recruiter, hiring manager, ATS, "
-           "nurse-recruiter segment\nlayout: subagent haiku — café\n## Findings\n"
+           "nurse-recruiter segment\nlayout: subagent haiku — café\nvisual: subagent haiku\n## Findings\n"
            "- recruiter: le résumé enterre le titre → applied\n- ATS: mot-clé absent → rejected: aucun fait\n")
     os.utime(p("review.md"), (2_000, 2_000))
     _write(p("cv.typ"), "#lorem(5)\n")

@@ -16,7 +16,14 @@ from vitae.core.base import DetailRow, HiddenStat, Mark
 from vitae.core.context import VerifyContext
 from vitae.core.level import Finding, Level
 from vitae.verify.contact import check_contact_line
-from vitae.verify.declared import bullets_outside, check_expected_past, check_summary_figures, section_text
+from vitae.verify.declared import (
+    bullets_outside,
+    check_expected_past,
+    check_summary_figures,
+    pending_asked,
+    section_text,
+    stale_asked,
+)
 from vitae.verify.groups import (
     ENTRY_MARKS,
     HEADING_SELECTOR,
@@ -29,6 +36,7 @@ from vitae.verify.layout import check_font_fallback
 from vitae.verify.pdf import bbox_pages
 from vitae.verify.placeholders import check_placeholders
 from vitae.verify.registry import FnGate
+from vitae.verify.review_record import read_asked
 from vitae.verify.rhythm import check_rhythm
 from vitae.verify.runts import bullet_layout, check_runts
 from vitae.verify.source import (
@@ -156,7 +164,14 @@ def _summary_figures(ctx: VerifyContext) -> list[Finding]:
 def _expected_past(ctx: VerifyContext, today: date | None = None) -> list[Finding]:
     """`today` is a seam for tests; the gate itself reads the clock here, at the edge."""
     assert ctx.heads is not None   # `applies` guards it
-    return [(Level.WARN, m) for m in check_expected_past(ctx.heads, today or date.today())]
+    now = today or date.today()
+    asked = frozenset(read_asked(ctx.typ))
+    out: list[Finding] = [(Level.WARN, m) for m in check_expected_past(ctx.heads, now, asked)]
+    out += [(Level.WARN, f'review record: `asked:` line "{raw}" matches no entry declared expected — stale or misspelled '
+                         "(it starts with the entry text exactly, then ` — `)") for raw in stale_asked(ctx.heads, asked)]
+    out += [(Level.INFO, f'expected-past: the question about "{text}" is pending (asked: in review.md) — '
+                         "keep it in the report's open questions") for text in pending_asked(ctx.heads, now, asked)]
+    return out
 
 
 def _bullet_chars(ctx: VerifyContext) -> list[Finding]:
@@ -253,7 +268,7 @@ def _has_summary(ctx: VerifyContext) -> bool:
 
 
 def _has_expected(ctx: VerifyContext) -> bool:
-    return any(h.get("expected") for h in ctx.heads or ())
+    return any(h.get("expected") for h in ctx.heads or ()) or bool(ctx.heads and read_asked(ctx.typ))
 
 
 EXTRACTION_GATES: tuple[FnGate, ...] = (

@@ -47,7 +47,7 @@ from vitae.core import limits, proc, profiling
 from vitae.core.env import preflight
 from vitae.core.level import Level
 from vitae.verify.academic.gate import run_gate
-from vitae.verify.review_record import check_review_record, layout_report_line
+from vitae.verify.review_record import asked_report_lines, check_review_record, layout_report_line, visual_report_line
 
 
 class _UsageParser(argparse.ArgumentParser):
@@ -111,6 +111,10 @@ def main() -> None:
     print("PASS  all five checks hold" + (" (review record skipped: --rebuild, candidate rebuild)" if rebuild else ""))
     if record and (layout := layout_report_line(typ)):   # step-7 report line from review.md: pasted, never retyped
         print(layout)
+    if record:
+        for extra in (visual_report_line(typ), *asked_report_lines(typ)):
+            if extra:
+                print(extra)
     sys.exit(0)
 
 

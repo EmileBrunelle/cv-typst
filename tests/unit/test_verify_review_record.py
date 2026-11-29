@@ -11,7 +11,13 @@ import pytest
 from vitae.core.env import PdfCheck
 from vitae.core.level import Level
 from vitae.verify import cv
-from vitae.verify.review_record import check_review_record, layout_report_line
+from vitae.verify.review_record import (
+    asked_report_lines,
+    check_review_record,
+    layout_report_line,
+    read_asked,
+    visual_report_line,
+)
 
 LOREM_CV = ("#set document(title: \"Test CV\")\n#set page(width: 400pt, height: 300pt, margin: 20pt)\n#set text(size: 11pt)\n"
             "#set par(leading: 0.65em, spacing: 0.65em)\n#lorem(130)\n")
@@ -53,6 +59,7 @@ GOOD = """runtime: sub-agents
 cv: cv.typ
 personas: recruiter, hiring manager, ATS, nurse-recruiter segment
 layout: subagent haiku
+visual: subagent haiku
 ## Findings
 - recruiter: the summary buries the title → applied
 - ATS: keyword Kubernetes only in skills → rejected: the facts show no cluster work
@@ -196,7 +203,7 @@ def test_ats_must_be_a_word_not_a_substring(tmp_path):
     assert any("ATS" in m for m in _fails(_check(tmp_path, text)))
 
 
-COMPACT = "runtime: none\ncv: cv.typ\npersonas: ATS, hiring manager\nlayout: not run (no redesign)\n## Findings\n"
+COMPACT = "runtime: none\ncv: cv.typ\npersonas: ATS, hiring manager\nlayout: not run (no redesign)\nvisual: self\n## Findings\n"
 
 
 def test_compact_runtime_needs_only_ats_and_hiring_manager(tmp_path):
@@ -276,7 +283,7 @@ def test_layout_report_line_echoes_none_on_a_sub_agent_runtime(tmp_path):
 @pytest.mark.parametrize("layout", ["self", "not run (no redesign)", "Self"])
 def test_sub_agents_reject_a_layout_that_was_not_reviewed_by_another_reader(tmp_path, layout):
     """Mutation: dropping the sub-agents branch accepts `self` and fails this test."""
-    (msg,) = _fails(_check(tmp_path, GOOD.replace("subagent haiku", layout)))
+    (msg,) = _fails(_check(tmp_path, GOOD.replace("layout: subagent haiku", f"layout: {layout}")))
     assert "`layout:`" in msg and "always runs on the full path" in msg
 
 
@@ -288,7 +295,7 @@ def test_layout_rejects_non_model_words(tmp_path, layout):
 
 # ------------------------------------------------------------------ one record per CV set (`cv:`)
 
-COMPACT_ACADEMIC = "runtime: none\ncv: cv.typ\npersonas: extraction auditor, department head\nlayout: not run (no redesign)\n## Findings\n"
+COMPACT_ACADEMIC = "runtime: none\ncv: cv.typ\npersonas: extraction auditor, department head\nlayout: not run (no redesign)\nvisual: self\n## Findings\n"
 ACADEMIC = GOOD.replace("recruiter, hiring manager, ATS, nurse-recruiter segment",
                         "Committee member, Extraction-and-counts auditor, Department head, research-university segment")
 
@@ -436,15 +443,16 @@ def test_cv_basenames_may_be_separated_by_a_bare_comma(tmp_path):
 
 @pytest.mark.parametrize("heading", ["## Findings", "  ## Findings"])
 def test_header_fields_are_read_only_above_the_findings_heading(tmp_path, heading):
-    text = GOOD.replace("layout: subagent haiku\n## Findings\n", f"{heading}\nlayout: subagent haiku\n")
+    text = GOOD.replace("layout: subagent haiku\nvisual: subagent haiku\n## Findings\n",
+                     f"visual: subagent haiku\n{heading}\nlayout: subagent haiku\n")
     (msg,) = _fails(_check(tmp_path, text))
     assert "`layout:`" in msg and "(got 'nothing')" in msg
 
 
 def test_every_failing_check_is_reported_together(tmp_path):
-    text = "runtime: none\npersonas: recruiter\n"        # no cv, no layout, no Findings, wrong personas
+    text = "runtime: none\npersonas: recruiter\n"        # no cv, no layout, no visual, no Findings, wrong personas
     out = _check(tmp_path, text)
-    assert len(_fails(out)) == 4 and len(out) == 4
+    assert len(_fails(out)) == 5 and len(out) == 5
 
 
 # ------------------------------------------------------------------ markdown tolerance
@@ -715,10 +723,10 @@ def test_failure_messages_read_as_the_instruction_the_agent_acts_on(tmp_path):
     (msg,) = _fails(_check(tmp_path, HEAD + "Everything was fine.\n"))
     assert msg == ("review record: the Findings section has text but no parseable finding — one bullet per finding "
                    "(`-`, `*` or `1.`), each ending `→ applied` or `→ rejected: <reason>`")
-    (msg,) = _fails(_check(tmp_path, GOOD.replace("subagent haiku", "later")))
+    (msg,) = _fails(_check(tmp_path, GOOD.replace("layout: subagent haiku", "layout: later")))
     assert msg == ("review record: `layout:` must be one of subagent <model> | self | user | "
                    "none (no image input) | not run (no redesign) (got 'later')")
-    (msg,) = _fails(_check(tmp_path, GOOD.replace("subagent haiku", "self")))
+    (msg,) = _fails(_check(tmp_path, GOOD.replace("layout: subagent haiku", "layout: self")))
     assert msg == ("review record: `layout:` with `runtime: sub-agents` must be subagent <model> | "
                    "user — the layout reviewer always runs on the full path (got 'self')")
 
@@ -778,6 +786,7 @@ def test_layout_report_line_reads_the_record_beside_the_cv_not_the_working_direc
 
 
 LAYOUT_LINE = "Layout review: subagent haiku"
+VISUAL_LINE = "Visual pass: subagent haiku"
 
 
 def test_gate_output_carries_the_layout_line_right_after_the_pass_line(gate, tmp_path, capsys):
@@ -802,7 +811,7 @@ def test_gate_layout_line_follows_a_lowered_fill_pass_too(gate, tmp_path, capsys
 
 @pytest.mark.parametrize("runtime,layout", [("none", "not run (no redesign)"), ("none", "self"), ("sub-agents", "user")])
 def test_gate_layout_line_maps_every_documented_layout_value(gate, tmp_path, capsys, runtime, layout):
-    _record(tmp_path, GOOD.replace("runtime: sub-agents", f"runtime: {runtime}").replace("subagent haiku", layout))
+    _record(tmp_path, GOOD.replace("runtime: sub-agents", f"runtime: {runtime}").replace("layout: subagent haiku", f"layout: {layout}"))
     rc, _ = gate(_cv(tmp_path), "60", "100")
     assert rc == 0 and f"Layout review: {layout}" in _lines(capsys)
 
@@ -869,7 +878,7 @@ def test_academic_layout_line_is_the_last_line_after_the_pass_line(academic, tmp
     _cv(tmp_path)
     _record(tmp_path, ACADEMIC)
     assert academic() == 0
-    assert _lines(capsys)[-2:] == ["PASS  all five checks hold", LAYOUT_LINE]
+    assert _lines(capsys)[-3:] == ["PASS  all five checks hold", LAYOUT_LINE, VISUAL_LINE]
 
 
 def test_academic_prints_no_layout_line_when_the_record_is_missing_or_skipped(academic, tmp_path, capsys):
@@ -879,3 +888,120 @@ def test_academic_prints_no_layout_line_when_the_record_is_missing_or_skipped(ac
     _record(tmp_path, ACADEMIC)
     assert academic("--rebuild") == 0
     assert "Layout review" not in capsys.readouterr().out
+
+
+# ------------------------------------------------------------------ visual: and asked:
+def _warns(out):
+    return [m for lvl, m in out if lvl == Level.WARN]
+
+
+def test_visual_is_required_and_validated_like_layout(tmp_path):
+    (msg,) = _fails(_check(tmp_path, GOOD.replace("visual: subagent haiku\n", "")))
+    assert msg == ("review record: `visual:` must be one of subagent <model> | self | user | "
+                   "none (no image input) (got 'nothing')")
+    for bad in ("later", "subagent", "subagent skipped", "not run (no redesign)", "skipped"):
+        (msg,) = _fails(_check(tmp_path, GOOD.replace("visual: subagent haiku", f"visual: {bad}")))
+        assert "`visual:`" in msg and f"(got {bad!r})" in msg, bad
+
+
+@pytest.mark.parametrize("visual", ["self", "user", "none (no image input)", "subagent inherit", "Self"])
+def test_visual_accepts_every_documented_route(tmp_path, visual):
+    out = _check(tmp_path, GOOD.replace("visual: subagent haiku", f"visual: {visual}"))
+    _passes(out)
+
+
+def test_visual_is_read_only_above_the_findings_heading(tmp_path):
+    text = GOOD.replace("visual: subagent haiku\n## Findings\n", "## Findings\nvisual: subagent haiku\n")
+    assert any("`visual:`" in m for m in _fails(_check(tmp_path, text)))
+
+
+def test_visual_and_layout_naming_different_models_warn(tmp_path):
+    out = _check(tmp_path, GOOD.replace("visual: subagent haiku", "visual: subagent inherit"))
+    (msg,) = _warns(out)
+    assert "different sub-agent models" in msg and "visual: subagent inherit" in msg and "layout: subagent haiku" in msg
+    assert out[-1][0] == Level.INFO
+
+
+def test_visual_and_layout_naming_the_same_model_are_clean(tmp_path):
+    assert _warns(_passes_out := _check(tmp_path)) == [] and _passes(_passes_out)
+    assert _warns(_check(tmp_path, GOOD.replace("visual: subagent haiku", "visual: Subagent  HAIKU"))) == []
+
+
+def test_model_mismatch_compares_only_the_first_token_after_subagent(tmp_path):
+    same = GOOD.replace("layout: subagent haiku", "layout: subagent haiku — note")
+    assert _warns(_check(tmp_path, same)) == []
+    assert _warns(_check(tmp_path, GOOD.replace("layout: subagent haiku", "layout: subagent haiku 4.5"))) == []
+    assert len(_warns(_check(tmp_path, GOOD.replace("visual: subagent haiku", "visual: subagent flash")))) == 1
+
+
+def test_visual_and_layout_with_a_non_subagent_side_never_mismatch(tmp_path):
+    assert _warns(_check(tmp_path, GOOD.replace("visual: subagent haiku", "visual: self"))) == []
+    assert _warns(_check(tmp_path, GOOD.replace("layout: subagent haiku", "layout: user"))) == []
+
+
+def test_visual_report_line_is_the_documented_form(tmp_path):
+    _record(tmp_path, GOOD.replace("visual: subagent haiku", "visual: SubAgent inherit"))
+    assert visual_report_line(str(_cv(tmp_path))) == "Visual pass: subagent inherit"
+    _record(tmp_path, GOOD.replace("visual: subagent haiku", "visual: none (no image input)"))
+    assert visual_report_line(str(_cv(tmp_path))) == "Visual pass: none (no image input)"
+    _record(tmp_path, GOOD.replace("visual: subagent haiku\n", ""))
+    assert visual_report_line(str(_cv(tmp_path))) is None
+    _record(tmp_path, GOOD.replace("visual: subagent haiku", "visual: later"))
+    assert visual_report_line(str(_cv(tmp_path))) is None
+    (tmp_path / "review.md").unlink()
+    assert visual_report_line(str(_cv(tmp_path))) is None
+
+
+ASKED = GOOD.replace("## Findings", "asked: B.Sc. — Did you graduate in May?\nasked: Analyst — Still employed there?\n## Findings", 1)
+
+
+def test_asked_lines_are_read_in_order_and_printed_ready_to_copy(tmp_path):
+    _record(tmp_path, ASKED)
+    typ = str(_cv(tmp_path))
+    assert read_asked(typ) == ["B.Sc. — Did you graduate in May?", "Analyst — Still employed there?"]
+    assert asked_report_lines(typ) == ["Open question: B.Sc. — Did you graduate in May?",
+                                       "Open question: Analyst — Still employed there?"]
+    _passes(check_review_record(typ))
+
+
+def test_asked_value_is_kept_raw_and_trimmed(tmp_path):
+    _record(tmp_path, GOOD.replace("## Findings", "ASKED:   Engineer — Acme — Done — or not?  \n## Findings", 1))
+    typ = str(_cv(tmp_path))
+    assert read_asked(typ) == ["Engineer — Acme — Done — or not?"]
+    assert asked_report_lines(typ) == ["Open question: Engineer — Acme — Done — or not?"]
+
+
+@pytest.mark.parametrize("value", ["B.Sc. - Did you graduate?", "B.Sc. – Did you graduate?", "B.Sc.—Did you graduate?",
+                                   "B.Sc. — ", " — Did you graduate?", "", "B.Sc."])
+def test_malformed_asked_fails_with_the_expected_form(tmp_path, value):
+    (msg,) = _fails(_check(tmp_path, GOOD.replace("## Findings", f"asked: {value}\n## Findings", 1)))
+    assert f"(got {value.strip()!r})" in msg and "asked: <entry role> — <question put to the candidate>" in msg
+    assert read_asked(str(_cv(tmp_path))) == []
+
+
+def test_asked_is_read_only_above_the_findings_heading(tmp_path):
+    _record(tmp_path, GOOD + "asked: B.Sc. — q?\n")
+    assert read_asked(str(_cv(tmp_path))) == []
+
+
+def test_asked_report_lines_drop_control_characters_and_are_empty_without_record(tmp_path):
+    _record(tmp_path, GOOD.replace("## Findings", "asked: B.Sc. — \x1b[31mred\x1b[0m\x07 q\n## Findings", 1))
+    assert asked_report_lines(str(_cv(tmp_path))) == ["Open question: B.Sc. — red q"]
+    (tmp_path / "review.md").unlink()
+    assert asked_report_lines(str(_cv(tmp_path))) == [] and read_asked(str(_cv(tmp_path))) == []
+
+
+def test_gate_prints_visual_and_open_question_lines_after_the_layout_line(gate, tmp_path, capsys):
+    typ = _cv(tmp_path)
+    _record(tmp_path, ASKED)
+    rc, _ = gate(typ, "60", "100")
+    lines = _lines(capsys)
+    at = lines.index(LAYOUT_LINE)
+    assert rc == 0 and lines[at + 1:at + 4] == [VISUAL_LINE, "Open question: B.Sc. — Did you graduate in May?",
+                                                "Open question: Analyst — Still employed there?"]
+
+
+def test_gate_prints_no_visual_or_question_line_without_a_valid_record(gate, tmp_path, capsys):
+    rc, _ = gate(_cv(tmp_path), "60", "100")
+    out = capsys.readouterr().out
+    assert rc == 1 and not any(ln.startswith(("Visual pass:", "Open question:")) for ln in out.splitlines())

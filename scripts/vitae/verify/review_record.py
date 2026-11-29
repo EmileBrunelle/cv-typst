@@ -15,7 +15,11 @@ from vitae.core.level import Finding, Level
 RECORD_NAME = "review.md"
 STEP_7 = Path(__file__).resolve().parents[3] / "references" / "steps" / "7-review.md"
 
-_LAYOUT = re.compile(r"(?:subagent\s+(?!(?:skipped|none|n/a|na|not run|no|-)\s*$)\S.*|self|user|none \(no image input\)|not run \(no redesign\))\s*", re.IGNORECASE)
+_SUBAGENT = r"subagent\s+(?!(?:skipped|none|n/a|na|not run|no|-)\s*$)\S.*"
+_LAYOUT = re.compile(rf"(?:{_SUBAGENT}|self|user|none \(no image input\)|not run \(no redesign\))\s*", re.IGNORECASE)
+_VISUAL = re.compile(rf"(?:{_SUBAGENT}|self|user|none \(no image input\))\s*", re.IGNORECASE)
+_SUBAGENT_MODEL = re.compile(r"subagent\s+(\S+)", re.IGNORECASE)
+ASKED_FORM = "asked: <entry role> — <question put to the candidate>"
 # core persona -> (stem a normalized name must start with, as whole words; words allowed after it, None = any).
 # reviews.md: "Recruiter, 30-second scan", "Hiring manager of the field", "ATS / parsing expert". A name containing
 # `segment` ("nurse recruiter segment", "fintech hiring manager segment") is a market-segment persona, never a core one
@@ -44,6 +48,46 @@ def _field(lines: list[str], key: str) -> str | None:
         if m:
             return m.group(1)
     return None
+
+
+def _fields(lines: list[str], key: str) -> list[str]:
+    """The values of every `key: value` line before the first `##` heading (case-insensitive key), in order."""
+    out: list[str] = []
+    for ln in lines:
+        if ln.lstrip().startswith("##"):
+            break
+        m = re.match(rf"\s*{key}\s*:\s*(.*?)\s*$", ln, re.IGNORECASE)
+        if m:
+            out.append(m.group(1))
+    return out
+
+
+def _parse_asked(lines: list[str]) -> tuple[list[str], list[str]]:
+    """The `asked:` header values that read `<role> — <question>` (an em dash with a space on each side, text on both
+    sides; the value is kept raw, a role may itself hold an em dash), and the malformed ones."""
+    good: list[str] = []
+    bad: list[str] = []
+    for value in _fields(lines, "asked"):
+        (good if " — " in value else bad).append(value)
+    return good, bad
+
+
+def record_path(typ: str) -> str:
+    """Where the step-7 record of `typ` lives: `review.md` beside it."""
+    return os.path.join(os.path.dirname(os.path.abspath(typ)), RECORD_NAME)
+
+
+def _read_record(typ: str) -> list[str] | None:
+    try:
+        return Path(record_path(typ)).read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def read_asked(typ: str) -> list[str]:
+    """The raw well-formed `asked:` values of the record beside `typ` (empty when it is missing, unreadable or has none)."""
+    lines = _read_record(typ)
+    return _parse_asked(lines)[0] if lines is not None else []
 
 
 def _split_personas(value: str) -> list[str]:
@@ -106,7 +150,7 @@ def check_review_record(typ: str, sources: tuple[str, ...] | list[str] = (), pan
     INFO summary (plus a WARN when it lists no findings). `sources` are the other files the CV is built from (the
     academic data.toml): the record must be newer than each. `panel` is `industry` or `academic` (reviews.md)."""
     cv_name = os.path.basename(typ)
-    path = os.path.join(os.path.dirname(os.path.abspath(typ)), RECORD_NAME)
+    path = record_path(typ)
     where = os.path.join(os.path.dirname(typ) or ".", RECORD_NAME)
     if os.path.exists(path) and not os.path.isfile(path):
         return [(Level.FAIL, f"review record unreadable: {where} (not a regular file)")]
@@ -150,6 +194,13 @@ def check_review_record(typ: str, sources: tuple[str, ...] | list[str] = (), pan
     elif runtime == "sub-agents" and layout.lower().startswith(("self", "not run")):
         fails.append("review record: `layout:` with `runtime: sub-agents` must be subagent <model> | "
                      f"user — the layout reviewer always runs on the full path (got {layout!r})")
+    visual = _field(lines, "visual") or ""
+    if not _VISUAL.fullmatch(visual):
+        fails.append("review record: `visual:` must be one of subagent <model> | self | user | "
+                     f"none (no image input) (got {visual or 'nothing'!r})")
+    _asked, malformed = _parse_asked(lines)
+    fails.extend(f"review record: malformed `asked:` line (got {value!r}) — the form is `{ASKED_FORM}`, "
+                 "with a space, an em dash and a space between the two parts" for value in malformed)
 
     block = _findings_block(lines)
     applied = rejected = 0
@@ -170,6 +221,10 @@ def check_review_record(typ: str, sources: tuple[str, ...] | list[str] = (), pan
     if fails:
         return [(Level.FAIL, f) for f in fails]
     out: list[Finding] = []
+    layout_model, visual_model = _SUBAGENT_MODEL.match(layout), _SUBAGENT_MODEL.match(visual)
+    if layout_model and visual_model and layout_model[1].lower() != visual_model[1].lower():
+        out.append((Level.WARN, f"review record: `visual: {visual}` and `layout: {layout}` name different sub-agent models — "
+                                "step 6 runs the sub-agent on your own model, so both should name the same one"))
     if layout_none:
         out.append((Level.WARN, "review record: `layout: none (no image input)` on a sub-agent runtime is self-declared: no one "
                                 "in the run can see images, so the layout review was not run — check the render yourself before "
@@ -182,6 +237,7 @@ def check_review_record(typ: str, sources: tuple[str, ...] | list[str] = (), pan
 
 
 _LAYOUT_KEYWORD = re.compile(r"subagent|self|user|none \(no image input\)|not run \(no redesign\)", re.IGNORECASE)
+_VISUAL_KEYWORD = re.compile(r"subagent|self|user|none \(no image input\)", re.IGNORECASE)
 _ANSI_CSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")      # C0 and C1 (tab/newline are whitespace, collapsed below)
 LAYOUT_VALUE_MAX = 80
@@ -191,15 +247,36 @@ def layout_report_line(typ: str) -> str | None:
     """The `Layout review: …` report line (step 7) for the record beside `typ`, read from its `layout:` field; None
     when the record or the field cannot be read. Called by the gates only after `check_review_record` passed, so the
     gate output the agent pastes carries the line and it never has to be retyped."""
-    try:
-        lines = Path(os.path.join(os.path.dirname(os.path.abspath(typ)), RECORD_NAME)).read_text(encoding="utf-8").splitlines()
-    except (OSError, UnicodeDecodeError):
+    lines = _read_record(typ)
+    if lines is None:
         return None
-    raw = _CONTROL.sub("", _ANSI_CSI.sub("", _field(lines, "layout") or ""))
-    value = " ".join(raw.split())
+    return _keyword_line("Layout review", _LAYOUT_KEYWORD, _field(lines, "layout") or "")
+
+
+def visual_report_line(typ: str) -> str | None:
+    """The `Visual pass: …` report line (step 6) for the record beside `typ`, read from its `visual:` field; None when
+    the record or the field cannot be read. Printed next to the layout line, to be pasted, never retyped."""
+    lines = _read_record(typ)
+    if lines is None:
+        return None
+    return _keyword_line("Visual pass", _VISUAL_KEYWORD, _field(lines, "visual") or "")
+
+
+def asked_report_lines(typ: str) -> list[str]:
+    """One `Open question: <raw value>` line per well-formed `asked:` entry, cleaned like the layout value."""
+    return [f"Open question: {_clean(raw)}" for raw in read_asked(typ)]
+
+
+def _clean(raw: str) -> str:
+    """Control characters and ANSI escapes dropped, whitespace collapsed (a record value is printed into a terminal)."""
+    return " ".join(_CONTROL.sub("", _ANSI_CSI.sub("", raw)).split())
+
+
+def _keyword_line(label: str, keyword: re.Pattern[str], raw: str) -> str | None:
+    value = _clean(raw)
     if len(value) > LAYOUT_VALUE_MAX:
         value = value[:LAYOUT_VALUE_MAX].rstrip() + "…"
-    m = _LAYOUT_KEYWORD.match(value)
+    m = keyword.match(value)
     if not m:
         return None
-    return f"Layout review: {m.group(0).lower()}{value[m.end():]}"
+    return f"{label}: {m.group(0).lower()}{value[m.end():]}"
