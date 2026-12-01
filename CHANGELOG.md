@@ -2,7 +2,7 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Versions are the `version:` in `SKILL.md`; hashes point to the release commit.
 
-## Unreleased
+## 0.15.0 - 2026-12-01
 
 - References: Québec outbound, DEC length printed only when the real dates span it or less (`quebec/outbound/common.md`, followed by `canada.md`, `us.md`, `france.md`; never shift the dates, no justification on the CV; path A's "16 years of study" made conditional); alternance travail-études (paid internships, no duration claim) shown under experience or next to the DEC; "CEGEP" and "public" limited to public colleges, private subsidized colleges also lead to the DEC and keep their own name; `docs/sources.md` S887-S888.
 - References: Québec to English Canada: a rule for the UQAM « B.Sc.A. » degree (no English expansion, never "BASc" or "Bachelor of Applied Science"; accreditation checked per program).
