@@ -4,6 +4,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Ve
 
 ## Unreleased
 
+- References: Québec to English Canada: a rule for the UQAM « B.Sc.A. » degree (print as issued with the English gloss, never "BASc" alone; accreditation checked per program).
 - Tests: about 240 new unit tests for `verify/academic/*` (checks, gate, cli, spec, parse), `letter.py` and `gates._facts_coverage` / `_query_notice`. mutmut kill rates: academic modules 33-69 % to 89-100 %, `letter.py` 51 % to about 92 %.
 - Tests: the timeout tests assert outcomes (the typed timeout, the fake tool never reaching its end) instead of elapsed time; four tests that asserted nothing now check behavior.
 - Tests: fixed an order-dependent test: `test_family_files_format` cached a mutable dict that one test mutated; the cache is now read-only.

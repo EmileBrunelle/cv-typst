@@ -784,3 +784,7 @@ Snapshot of the URLs behind the citations in `references/`, verified around 2026
 - S880 — LUMS Career Services Office — « Academic Resumes » (undated, consulted 2026-11-26) — https://csod10.lums.edu.pk/academic-resumes
 - S881 — LUMS Career Services Office — « Resume & CV Writing » (undated, consulted 2026-11-26) — https://csod10.lums.edu.pk/resume-cv-writing
 - S882 — AIUB, OPA career portal — « Brush up your CV » (undated, consulted 2026-11-26) — https://www.aiub.edu/offices/opa/career-portal/brush-up-your-cv
+- S883 — University of Waterloo, Software Engineering — « Comparing the BSE to the BASc (CE) » (undated, consulted 2026-12-01) — https://uwaterloo.ca/software-engineering/future-undergraduate-students/comparing-bse-basc-comp-eng
+- S884 — Engineers Canada — « Accredited engineering programs in Canada » (institution listing, updated 2026-07-07, consulted 2026-12-01) — https://engineerscanada.ca/accreditation/accredited-programs/institution
+- S885 — University of Guelph — « Bachelor of Applied Science (B.A.Sc.) », 2026-2027 Undergraduate Calendar (consulted 2026-12-01) — https://calendar.uoguelph.ca/undergraduate-calendar/degree-programs/bachelor-applied-science-basc/
+- S886 — CIPS — « Computer Science Accredited Programs » (undated, consulted 2026-12-01) — https://cips.ca/accreditation/accredited/computerscience/
