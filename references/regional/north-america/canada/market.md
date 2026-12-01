@@ -14,9 +14,9 @@ Loaded on demand when the target market is Canada. The files that go with it are
 - **Québec and francophone Canada:** Québec target, Québec credentials and French CVs outside Québec each have their own file (see the Québec section below)
 
 ## Protected titles
-- Engineer, software engineer, engineering and computing degrees (B.Eng., BASc, B.Sc.A.): [`engineering-computing.md`](engineering-computing.md).
+- Engineer title and accreditation: [`occupations/engineering.md`](occupations/engineering.md); software titles and computing degrees (BASc, B.Sc.A.): [`occupations/computing.md`](occupations/computing.md).
 - Trainee titles are set by each regulator: Engineers Canada's table lists Member-in-Training (MIT), Engineer-in-Training (EIT) or Engineering Intern depending on the province (Ontario: « Engineering Intern » / « stagiaire en ingénierie », the EIT licence no longer offered as of May 2023), and lists no trainee category for Québec (Québec's CPI is under Protected titles in [`../quebec/market.md`](../quebec/market.md#protected-titles)). List one only if the candidate is registered with that regulator, worded as it words it. (Engineers Canada, « Licences issued by the engineering regulators in Canada », undated, consulted 2026-11-26, S665)
-- Lawyer, paralegal, notary, teacher: [`law.md`](law.md) and [`teaching.md`](teaching.md) here, [`../quebec/law.md`](../quebec/law.md) and [`../quebec/teaching.md`](../quebec/teaching.md) for Québec.
+- Lawyer, paralegal, notary, teacher: [`occupations/law.md`](occupations/law.md) and [`teaching.md`](teaching.md) here, [`../quebec/law.md`](../quebec/law.md) and [`../quebec/teaching.md`](../quebec/teaching.md) for Québec.
 
 ## Québec
 - Which Québec and French-Canadian files apply (Québec target; Québec credentials targeting another market; French CV or francophone employer outside Québec) is decided by the table in [`steps/2-region.md`](../../../steps/2-region.md); this file does not route.

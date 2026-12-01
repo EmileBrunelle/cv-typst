@@ -25,8 +25,8 @@ SCANNED = [
 
 # Words in a regional/ file or folder name that name a topic or a role, not a place.
 TOPIC_WORDS = {
-    "academic", "aviation", "common", "credentials", "driving", "education", "financial", "foreign",
-    "francophone", "government", "health", "law", "licensing", "market", "nationalisation", "outbound",
+    "academic", "aviation", "common", "computing", "credentials", "driving", "education", "engineering", "financial", "foreign",
+    "francophone", "government", "health", "law", "licensing", "market", "nationalisation", "occupations", "outbound",
     "overview", "regulated", "safety", "teaching", "trades", "transnational", "workers", "workplace",
 }
 # Case-sensitive: the lowercase word is common English ("us"); the uppercase token is the country.
