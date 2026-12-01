@@ -151,6 +151,111 @@ class TestRhythmPhase:
         assert T.SPACING_CAP - 0.01 <= top <= T.SPACING_CAP + 1e-9   # unit spacing is 1.0em, so r stops at 1.24
 
 
+def _phase(path, text, fmax):
+    """_rhythm_phase called directly (one expected page); the probe is the one `install` / the test patched in."""
+    return T._rhythm_phase(str(path), text, 1, fmax, None)
+
+
+def _with_rhythm(rhythm, spacing):
+    return (f"#let rhythm = {rhythm:.3f}\n#set par(leading: 0.800em, spacing: {spacing:.3f}em)\n"
+            "#set list(spacing: 0.500em)\nbody\n")
+
+
+class TestRhythmPhaseDirect:
+    """`_rhythm_phase` alone; fake fill = round(50 * r + 40) (leading 0.8 fixed), so fill <= fmax means r < (fmax - 39.5) / 50."""
+
+    @pytest.mark.parametrize("text", [
+        OLD_FILE,                                                      # no rhythm line
+        "#let rhythm = 1.000\nbody\n",                                 # no par rule
+        _with_rhythm(0.0, 0.9),                                        # a zero rhythm cannot give the unit spacing
+    ])
+    def test_needs_a_par_rule_and_a_positive_rhythm_line(self, tmp_path, monkeypatch, text):
+        p = write(tmp_path, text)
+        install(monkeypatch)
+        with pytest.raises(ValueError, match="needs a par rule and a rhythm line"):
+            _phase(p, text, 100)
+
+    def test_returns_the_largest_rhythm_under_fmax_and_its_fill(self, tmp_path, monkeypatch):
+        p = write(tmp_path, RHYTHM_FILE)
+        install(monkeypatch)
+        best, fill = _phase(p, RHYTHM_FILE, 100)                       # fill rounds to <= 100 <=> r < 1.21
+        assert 1.21 - T.RHYTHM_STEP <= best <= 1.21
+        assert fill == round(50 * best + 40) <= 100
+
+    def test_a_fill_equal_to_fmax_is_accepted(self, tmp_path, monkeypatch):
+        p = write(tmp_path, RHYTHM_FILE)
+        install(monkeypatch)
+        best, fill = _phase(p, RHYTHM_FILE, 95)                        # the first midpoint, 1.105, fills exactly 95
+        assert fill == 95 and best >= 1.105
+
+    def test_everything_fits_ends_at_the_rhythm_ceiling(self, tmp_path, monkeypatch):
+        p = write(tmp_path, RHYTHM_FILE)
+        install(monkeypatch)
+        best, _ = _phase(p, RHYTHM_FILE, 1000)
+        assert T.RHYTHM_HI - T.RHYTHM_STEP <= best <= T.RHYTHM_HI
+
+    def test_nothing_fits_under_fmax_stays_at_the_floor(self, tmp_path, monkeypatch):
+        p = write(tmp_path, RHYTHM_FILE)
+        install(monkeypatch)
+        best, fill = _phase(p, RHYTHM_FILE, 0)                         # the floor itself is above fmax, but holds the pages
+        assert best == T.RHYTHM_LO and fill == round(50 * T.RHYTHM_LO + 40)
+
+    def test_unmeasured_fill_never_moves_the_answer_off_the_floor(self, tmp_path, monkeypatch):
+        p = write(tmp_path, RHYTHM_FILE)
+        monkeypatch.setattr(T, "_probe_text", lambda typ, cand, expected, backend: (True, None))
+        assert _phase(p, RHYTHM_FILE, 100) == (T.RHYTHM_LO, None)
+
+    def test_ceiling_is_cut_where_the_paragraph_spacing_reaches_the_cap(self, tmp_path, monkeypatch):
+        text = _with_rhythm(1.0, 1.1)                                  # unit spacing 1.1em: cap / unit = 1.127 < RHYTHM_HI
+        p = write(tmp_path, text)
+        install(monkeypatch)
+        best, _ = _phase(p, text, 1000)
+        top = T.SPACING_CAP / 1.1
+        assert top - T.RHYTHM_STEP <= best <= top
+
+    def test_ceiling_never_sits_below_the_current_rhythm(self, tmp_path, monkeypatch):
+        text = _with_rhythm(1.5, 1.35)                                 # already above RHYTHM_HI
+        p = write(tmp_path, text)
+        install(monkeypatch)
+        best, _ = _phase(p, text, 1000)
+        assert 1.5 - T.RHYTHM_STEP <= best <= 1.5
+
+    def test_floor_never_sits_above_the_current_rhythm(self, tmp_path, monkeypatch):
+        text = _with_rhythm(0.8, 0.72)                                 # already below RHYTHM_LO
+        p = write(tmp_path, text)
+        log = []
+        install(monkeypatch, log=log)
+        _phase(p, text, 1000)
+        assert read_rhythm(log[0]) == 0.8                              # the first probe is the floor
+
+    def test_floor_missing_the_page_count_falls_back_to_the_current_rhythm(self, tmp_path, monkeypatch):
+        p = write(tmp_path, RHYTHM_FILE)
+
+        def probe(typ, cand, expected, backend):                       # pages hold from the current rhythm up, fill jumps above it
+            r = read_rhythm(cand) or 0.0
+            if r < 1.0 - 1e-9:
+                return False, None
+            return (True, 90) if r <= 1.0 + 1e-9 else (True, 99)
+        monkeypatch.setattr(T, "_probe_text", probe)
+        assert _phase(p, RHYTHM_FILE, 90) == (1.0, 90)                 # only the current rhythm fits fmax: it is the answer
+
+    def test_floor_and_current_both_missing_the_page_count_give_no_fill(self, tmp_path, monkeypatch):
+        p = write(tmp_path, RHYTHM_FILE)
+        monkeypatch.setattr(T, "_probe_text", lambda typ, cand, expected, backend: (False, None))
+        assert _phase(p, RHYTHM_FILE, 100) == (1.0, None)
+
+    def test_a_current_rhythm_at_the_floor_is_not_probed_twice(self, tmp_path, monkeypatch):
+        text = _with_rhythm(T.RHYTHM_LO, 0.9 * T.RHYTHM_LO)
+        p = write(tmp_path, text)
+        calls = []
+
+        def probe(typ, cand, expected, backend):
+            calls.append(read_rhythm(cand))
+            return False, None
+        monkeypatch.setattr(T, "_probe_text", probe)
+        assert _phase(p, text, 100) == (T.RHYTHM_LO, None) and len(calls) == 1
+
+
 class TestNoRhythmLine:
     def test_old_path_never_touches_a_rhythm_phase(self, tmp_path, monkeypatch, capsys):
         p = write(tmp_path, OLD_FILE)
