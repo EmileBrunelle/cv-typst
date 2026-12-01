@@ -10,7 +10,7 @@ Loaded on demand when the target market is Canada. The files that go with it are
 - **Personal data:** not covered here (not checked); see [`north-america/common.md`](../common.md)
 - **Length:** not covered here (not checked); see [`north-america/common.md`](../common.md)
 - **Spelling (English CV):** "colour", "centre" (-our, -re), -ize ("organize"); the Translation Bureau says there is "no clearly established Canadian standard" and recommends one Canadian dictionary such as the Canadian Oxford Dictionary, used consistently (Translation Bureau, Public Services and Procurement Canada, Language Portal of Canada, « Writing Tips Plus: spelling: international variations », page dated 2020-02-28, consulted 2026-11-26, S658). "licence" (noun) / "license" (verb) (CIHR, « CIHR English Style Guide », June 2021, consulted 2026-11-26, S657; a federal-agency guide, no CV-specific rule; the Translation Bureau page names that split as British and does not rule on it); neither source has a CV-specific rule
-- **Protected titles:** "engineer" / « ingénieur » and designations are reserved in all provinces; for "software engineer" the safest default is "software developer" (details below)
+- **Protected titles:** "engineer" / « ingénieur » and designations are reserved in all provinces; for "software engineer" the safest default is "software developer" (details in [`occupations/engineering.md`](occupations/engineering.md) and [`occupations/computing.md`](occupations/computing.md))
 - **Québec and francophone Canada:** Québec target, Québec credentials and French CVs outside Québec each have their own file (see the Québec section below)
 
 ## Protected titles

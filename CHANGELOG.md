@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Ve
 ## Unreleased
 
 - References: Québec outbound, DEC length printed only when the real dates span it or less (`quebec/outbound/common.md`, followed by `canada.md`, `us.md`, `france.md`; never shift the dates, no justification on the CV; path A's "16 years of study" made conditional); alternance travail-études (paid internships, no duration claim) shown under experience or next to the DEC; "CEGEP" and "public" limited to public colleges, private subsidized colleges also lead to the DEC and keep their own name; `docs/sources.md` S887-S888.
-- References: Québec to English Canada: a rule for the UQAM « B.Sc.A. » degree (print as issued with the English gloss, never "BASc" alone; accreditation checked per program).
+- References: Québec to English Canada: a rule for the UQAM « B.Sc.A. » degree (no English expansion, never "BASc" or "Bachelor of Applied Science"; accreditation checked per program).
 - Tests: about 240 new unit tests for `verify/academic/*` (checks, gate, cli, spec, parse), `letter.py` and `gates._facts_coverage` / `_query_notice`. mutmut kill rates: academic modules 33-69 % to 89-100 %, `letter.py` 51 % to about 92 %.
 - Tests: the timeout tests assert outcomes (the typed timeout, the fake tool never reaching its end) instead of elapsed time; four tests that asserted nothing now check behavior.
 - Tests: fixed an order-dependent test: `test_family_files_format` cached a mutable dict that one test mutated; the cache is now read-only.
