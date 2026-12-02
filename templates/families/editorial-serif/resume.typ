@@ -63,7 +63,7 @@
 #block(above: 0pt, below: 12pt * rhythm)[
   #header-two-row(
     [#text(font: dispf, size: 25pt, weight: "bold")[#doc-name]],
-    [#text(size: 10.5pt, fill: accent, weight: "semibold")[[Target title, as in the facts or posting] — [Degree, if the facts state it]]],
+    [#text(size: 10.5pt, fill: accent, weight: "semibold")[[Target title, as in the facts or posting] — [Degree, always when stated]]],
     text(size: 9pt, fill: muted)[#set par(leading: 0.42em); #contact-rows(2)#contact(ic.pin)[\[City, Region\]] #h(10pt) #contact(ic.tel)[#link("tel:+15555550100")[(555) 555-0100]] #h(10pt) #contact(mk.mail)[#link("mailto:me@example.com")[me\@example.com]] \
       #contact(mk.web)[\[profile or portfolio — only if in the facts\]]],
     row-gutter: 10pt * rhythm,
@@ -89,7 +89,7 @@ with the field's key terms in *bold*.]
 #section("[Target-field] Experience")[
 
 #job("[Role]", "[Employer]", "[Mon YYYY or YYYY, as stated] – [Mon YYYY or YYYY, as stated, or present]",
-  "[City] · [descriptor, only if the facts or the employer's site say it] · [contract or mode, only if stated]")
+  "[City, Region] · [descriptor, only if the facts or employer's site say it] · [contract or mode, if stated]")
 - [Action verb] [what, from the facts][, outcome, if stated].
 - [Action verb] [what, from the facts][, outcome, if stated].
 - [Action verb] [what, from the facts][, outcome, if stated].
@@ -97,14 +97,14 @@ with the field's key terms in *bold*.]
 - [Action verb] [what, from the facts][, outcome, if stated].
 
 #job("[Role]", "[Employer]", "[Mon YYYY or YYYY, as stated] – [Mon YYYY or YYYY, as stated]",
-  "[City] · [descriptor, only if stated] · [contract or mode, only if stated]")
+  "[City, Region] · [descriptor, only if stated] · [contract or mode, if stated]")
 - [Action verb] [what, from the facts][, outcome, if stated].
 - [Action verb] [what, from the facts][, outcome, if stated].
 - [Action verb] [what, from the facts][, outcome, if stated].
 - [Action verb] [what, from the facts][, outcome, if stated].
 
 #job("[Role]", "[Employer]", "[Mon YYYY or YYYY, as stated] – [Mon YYYY or YYYY, as stated]",
-  "[City] · [descriptor, only if stated] · [contract or mode, only if stated]")
+  "[City, Region] · [descriptor, only if stated] · [contract or mode, if stated]")
 - [Action verb] [what, from the facts][, outcome, if stated].
 - [Action verb] [what, from the facts][, outcome, if stated].
 - [Action verb] [what, from the facts][, outcome, if stated].
@@ -114,7 +114,7 @@ with the field's key terms in *bold*.]
 // Roles and bullets: only as many as the facts give; drop a role or section the facts don't support.
 #section("Other Experience")[
 #job("[Role]", "[Employer]", "[Mon YYYY or YYYY, as stated] – [Mon YYYY or YYYY, as stated]",
-  "[City] · [descriptor, only if stated] · [contract or mode, only if stated]")
+  "[City, Region] · [descriptor, only if stated] · [contract or mode, if stated]")
 - [Action verb] [what, from the facts][, outcome, if stated].
 - [Action verb] [what, from the facts][, outcome, if stated].
 - [Action verb] [what, from the facts][, outcome, if stated].
@@ -126,7 +126,7 @@ with the field's key terms in *bold*.]
 // being orphaned at the end of the extraction (verified: ats.md date trap).
 #section("Education")[
 #job("[Credential, as printed]", "[Institution]", "[YYYY] – [YYYY]",
-  "[City] · [one real fact the facts give: course, mention or grade — or ask] · [second fact the facts give, if any]")
+  "[City, Region] · [one fact the facts give: course, mention or grade — or ask] · [second fact the facts give, if any]")
 ]
 
 // ---------- Skills: a few rows, one per category the facts support, items as the facts word them (no gloss, no expansion); fewer rows when facts are thin ----------

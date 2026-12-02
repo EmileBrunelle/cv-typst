@@ -65,7 +65,7 @@
 #block(above: 0pt, below: 12pt * rhythm)[
   #text(font: dispf, size: 29pt, weight: "bold", fill: accent)[#doc-name]
   #v(0pt)
-  #text(size: 11pt, weight: "medium")[[Target title, as in the facts or posting] — [Degree, if the facts state it]]
+  #text(size: 11pt, weight: "medium")[[Target title, as in the facts or posting] — [Degree, always when stated]]
   #v(2pt * rhythm)
   // SPECIALITIES LINE — the skills the facts support, before the profile prose, so
   // the 30-second scan gets the skills first and retailoring per application is

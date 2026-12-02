@@ -128,7 +128,7 @@
      #h(9pt)
      #box(baseline: 12pt)[
        #text(font: dispf, size: 25pt, weight: "bold")[#doc-name] \
-       #text(font: monof, size: 9pt, fill: muted)[[Target title, as in the facts or posting] — [Degree, if the facts state it]]]],
+       #text(font: monof, size: 9pt, fill: muted)[[Target title, as in the facts or posting] — [Degree, always when stated]]]],
     [], cols: (auto, 1fr), gutter: 0pt,
     align-cells: (left + top, left + top), above: 0pt, below: 5pt * rhythm)
   // SPECIALITIES LINE — the mastered skills, in hue A, mono, uppercase,
@@ -178,20 +178,20 @@ with the field's key terms in *bold*.]
 #section("[Target-field] Experience")[
 
 #job("[Role]", "[Employer]", "[Mon YYYY or YYYY, as stated] – [Mon YYYY or YYYY, as stated, or present]",
-  "[City] · [descriptor, only if the facts or the employer's site say it] · [contract or mode, only if stated]")
+  "[City, Region] · [descriptor, only if the facts or employer's site say it] · [contract or mode, if stated]")
 - [Action verb] [what, from the facts][, outcome, if stated].
 - [Action verb] [what, from the facts][, outcome, if stated].
 - [Action verb] [what, from the facts][, outcome, if stated].
 - [Action verb] [what, from the facts][, outcome, if stated].
 
 #job("[Role]", "[Employer]", "[Mon YYYY or YYYY, as stated] – [Mon YYYY or YYYY, as stated]",
-  "[City] · [descriptor, only if stated] · [contract or mode, only if stated]")
+  "[City, Region] · [descriptor, only if stated] · [contract or mode, if stated]")
 - [Action verb] [what, from the facts][, outcome, if stated].
 - [Action verb] [what, from the facts][, outcome, if stated].
 - [Action verb] [what, from the facts][, outcome, if stated].
 
 #job("[Role]", "[Employer]", "[Mon YYYY or YYYY, as stated] – [Mon YYYY or YYYY, as stated]",
-  "[City] · [descriptor, only if stated] · [contract or mode, only if stated]")
+  "[City, Region] · [descriptor, only if stated] · [contract or mode, if stated]")
 - [Action verb] [what, from the facts][, outcome, if stated].
 ]
 
@@ -199,7 +199,7 @@ with the field's key terms in *bold*.]
 // Roles and bullets: only as many as the facts give; drop a role or section the facts don't support.
 #section("Other Experience")[
 #job("[Role]", "[Employer]", "[Mon YYYY or YYYY, as stated] – [Mon YYYY or YYYY, as stated]",
-  "[City] · [descriptor, only if stated] · [contract or mode, only if stated]")
+  "[City, Region] · [descriptor, only if stated] · [contract or mode, if stated]")
 - [Action verb] [what, from the facts][, outcome, if stated].
 - [Action verb] [what, from the facts][, outcome, if stated].
 - [Action verb] [what, from the facts][, outcome, if stated].
@@ -209,7 +209,7 @@ with the field's key terms in *bold*.]
 // ---------- Education: the SAME entry shape as the jobs (dates right-flush) ----------
 #section("Education")[
 #job("[Credential, as printed]", "[Institution]", "[YYYY] – [YYYY]",
-  "[City] · [one real fact the facts give: course, mention or grade — or ask] · [second fact the facts give, if any]")
+  "[City, Region] · [one fact the facts give: course, mention or grade — or ask] · [second fact the facts give, if any]")
 ]
 
 // ---------- Languages: as the facts state them; "Bilingual" only if two are fluent/native ----------

@@ -10,6 +10,7 @@ holds no module state beyond constants and the sRGB lookup table.
 """
 from __future__ import annotations
 
+import re
 from collections import Counter
 from collections.abc import Sequence
 
@@ -174,6 +175,51 @@ def near_boundary(band: Band, white: list[Band], med: float) -> bool:
         if near and (y - x) >= BOUNDARY_ADJACENT * med:
             return True
     return False
+
+
+# An INLINE heading rule (heading text, then a thin rule filling the rest of the heading's own line, centred on the
+# x-height) is a boundary device that neither locator above can place: the rule sits mid-line, so no white run contains
+# it (`boundary_ink`), and it lies a cap-height below the line's top, more than one median gap from the white run above
+# the heading (`near_boundary`), and a pale `soft` rule is below `furniture_ink`'s luma cut-off. It is found from the
+# line instead: the ink band lies inside a text line's vertical extent, its dark run starts to the RIGHT of every word
+# box of that line (an underline runs under words, a table rule through them) and is at least INLINE_RULE_MIN of the page
+# wide (a tick or a bullet is not), and the line's TOP is at a boundary (a tall white run above it). Mid-section, a
+# line has no tall white run above it, so a link underline or a body-text row never qualifies.
+INLINE_RULE_MIN = 0.10
+
+
+def inline_rule_bands(png: str, boxes: Sequence[Box] | None, ink: list[Band], white: list[Band],
+                      med: float) -> list[Band]:
+    """The `ink` bands (crop frame, as `fill.bands` reports them) that are an inline heading rule at a boundary."""
+    if not boxes or not ink:
+        return []
+    im = Image.open(png).convert("L")
+    w, h = im.size
+    x0, x1 = int(w * .06), int(w * .94)
+    off = int(h * 0.02)
+    paper = max(range(256), key=im.crop((x0, off, x1, int(h * .97))).histogram().__getitem__)
+    sc = FURNITURE_SCALE
+    out: list[Band] = []
+    for a, b in ink:
+        ym = off + (a + b) // 2
+        row = im.crop((x0, ym, x1, ym + 1)).point(threshold_lut(paper - 20)).tobytes()
+        runs = [m.span() for m in re.finditer(rb"\xff+", row)]
+        if not runs:
+            continue
+        rs, re_ = max(runs, key=lambda r: r[1] - r[0])
+        rs, re_ = rs + x0, re_ + x0
+        if re_ - rs < INLINE_RULE_MIN * w:
+            continue
+        line = [bx for bx in boxes if bx[1] * sc <= ym <= bx[3] * sc]
+        pad = FURNITURE_PAD * sc
+        left = [bx for bx in line if bx[2] * sc <= rs + pad]
+        clear = not any(bx[0] * sc < re_ and bx[2] * sc > rs + pad for bx in line)
+        if not left or not clear:
+            continue
+        top = int(min(bx[1] for bx in left) * sc) - off
+        if near_boundary((top, top), white, med):
+            out.append((a, b))
+    return out
 
 
 # Tunables of crop_candidates and of the crops cut from its boxes. Sizes ending in `_IN` are inches, pixel counts

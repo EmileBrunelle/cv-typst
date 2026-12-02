@@ -109,7 +109,7 @@
   #set par(leading: 0.548em, spacing: 0.638em)
   #text(font: dispf, size: 30pt, weight: "bold")[#doc-name]
   #v(-6pt)
-  #text(size: 10.5pt, weight: "medium", fill: accent2)[[Target title, as in the facts or posting] — [Degree, if the facts state it]]
+  #text(size: 10.5pt, weight: "medium", fill: accent2)[[Target title, as in the facts or posting] — [Degree, always when stated]]
   #v(-1pt)
   // SPECIALITIES LINE — the skills the facts support, in the display face, hue A,
   // bar-separated. NO `tracking`: letterspacing extracts as "N E X T" and stops

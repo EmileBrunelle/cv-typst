@@ -72,7 +72,7 @@
   #v(3pt * rhythm)
   #text(font: dispf, size: 22pt, weight: "bold")[#doc-name]
   #v(-4pt)
-  #text(size: 10.5pt, fill: ink)[[Target title, as in the facts or posting] — [Degree, if the facts state it]]
+  #text(size: 10.5pt, fill: ink)[[Target title, as in the facts or posting] — [Degree, always when stated]]
 ]
 
 // ---------- Profile ----------

@@ -15,7 +15,14 @@ from vitae.core.env import importable
 from vitae.core.level import Finding, Level
 from vitae.core.pixels import colour_counts, far_in_any_channel, gray_pixels
 from vitae.verify.fonts import classify_font_fallback, font_sources, requested_families
-from vitae.verify.page import BOUNDARY_RATIO, FURNITURE_SCALE, boundary_ink, furniture_ink, near_boundary
+from vitae.verify.page import (
+    BOUNDARY_RATIO,
+    FURNITURE_SCALE,
+    boundary_ink,
+    furniture_ink,
+    inline_rule_bands,
+    near_boundary,
+)
 from vitae.verify.pdf import pdfium_doc
 
 # ---------- whitespace structure: section boundaries + canyons ----------
@@ -203,6 +210,11 @@ def check_whitespace(path: str, boxes: Sequence[Box] | None = None, family: str 
         band = (raw[0] - off, raw[1] - off)
         if near_boundary(band, white, med) and \
                 not any(_overlap(band, u) for u in union):
+            union.append(band)
+    # An inline heading rule (heading text, then a rule to the right margin on the same line) is a boundary device
+    # no white-run or proximity test can place: found from the heading line (page.inline_rule_bands).
+    for band in inline_rule_bands(path, boxes, all_ink, white, med):
+        if not any(_overlap(band, u) for u in union):
             union.append(band)
 
     if ratio < BOUNDARY_RATIO:

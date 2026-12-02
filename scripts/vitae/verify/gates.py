@@ -33,6 +33,7 @@ from vitae.verify.groups import (
     typst_marks_and_contact,
 )
 from vitae.verify.layout import check_font_fallback
+from vitae.verify.name_line import check_name_line
 from vitae.verify.pdf import bbox_pages
 from vitae.verify.placeholders import check_placeholders
 from vitae.verify.registry import FnGate
@@ -72,7 +73,7 @@ def make_context(typ: str, pdf: str, txt: str, src: str, backend: str | None, *,
     marks = None if queried is None else [m for m in queried if "kind" in m and m["kind"] != "heading"]
     native = None if queried is None or heading_note else [m for m in queried if m.get("kind") == "heading"]
     secs = None if queried is None else [m for m in queried if "kind" not in m]
-    heads = None if marks is None else [m for m in marks if m.get("kind") in ("entry", "skill")]
+    heads = None if marks is None else [m for m in marks if m.get("kind") in ("entry", "skill", "employer")]
     sized = bbox_pages(pdf) if marks and any(m.get("kind") == "bullet" for m in marks) else None
     return VerifyContext(typ=typ, pdf=pdf, txt=txt, src=src, backend=backend, root=root, facts=facts,
                          can_query=can_query, marks=marks, heads=heads, secs=secs, native=native, detail=detail,
@@ -235,6 +236,10 @@ def _contact_line(ctx: VerifyContext) -> list[Finding]:
     return check_contact_line(ctx.contact_items, ctx.contact_rows)
 
 
+def _name_line(ctx: VerifyContext) -> list[Finding]:
+    return check_name_line(ctx.src, ctx.pdf)
+
+
 def _source_text(ctx: VerifyContext) -> list[Finding]:
     return [(Level.FAIL, msg) for msg in check_forced_linebreak(ctx.src) + check_literal_tilde(ctx.src)]
 
@@ -295,6 +300,7 @@ LAYOUT_GATES: tuple[FnGate, ...] = (
     FnGate("bullet-runts", _bullet_runts, _can_query),
     FnGate("spacing-rhythm", _spacing_rhythm, _can_query),
     FnGate("contact-line", _contact_line, _can_query),
+    FnGate("name-line", _name_line),
     FnGate("source-text", _source_text),
     FnGate("duplicate-names", _duplicate_names, _can_query),
 )

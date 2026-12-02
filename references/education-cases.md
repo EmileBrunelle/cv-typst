@@ -38,6 +38,9 @@ Universal rule: the CV never implies a diploma the candidate does not hold. Writ
 ## Completed but not yet conferred
 - Date it with the completion date, labelled as the transcript or letter supports: "expected `<month year>`" or "completed `<month year>`, awarded `<month year>`". LOW confidence (no source).
 
+## Coursework
+- A candidate with about 3+ years of relevant experience lists no coursework: experience carries the proof. Exception: a posting asks for something the candidate has only from courses (convention, LOW, unsourced).
+
 ## Credits
 - When a credit count is printed, always with unit and system: "60 ECTS" (other systems: per the market file). Never convert silently; for credits only, a conversion may go in parentheses, marked approx. Fact: "1 full academic year = 60 credits" in ECTS (Europass, « Europass Mobility Instructions », 2021-07). The labelling rule is convention.
 - Degree-level credit totals that the reader's system would misread as a shorter degree: omit, and state the program's length and prerequisites in words the reader can check. The unit-and-system labelling rule above still applies when a count is printed. Market wording: the market file. Convention, LOW.

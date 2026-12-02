@@ -64,7 +64,7 @@
 #masthead(accent, rhythm: rhythm)[
   #text(font: dispf, size: 24pt, weight: "bold", fill: white)[#doc-name]
   #v(-4pt)
-  #text(size: 10.5pt, fill: white, weight: "medium")[[Target title, as in the facts or posting] — [Degree, if the facts state it]]
+  #text(size: 10.5pt, fill: white, weight: "medium")[[Target title, as in the facts or posting] — [Degree, always when stated]]
   #v(0pt)
   #text(size: 9pt, fill: white)[
     #contact(ic.pin)[\[City, Region\]]

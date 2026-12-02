@@ -24,22 +24,43 @@
 // ---------------------------------------------------------------- geometry
 // hrow — the single-ROW alignment grid. Safe for extraction (references/ats.md:
 // the ban is on multi-ROW data grids). Used by `entry` and by single-row header blocks. The
-// swiss-grid / editorial-serif / keyline-corporate headers are NOT hrow: a name row (one spanning cell),
-// then one title | contact row, so that no contact line shares a y-band with the name.
+// swiss-grid / editorial-serif / keyline-corporate / clause-index headers are NOT hrow: they use `header-two-row`
+// (default: a name row, then title | contact, so no contact line shares a y-band with the name).
 #let hrow(a, b, cols: (1fr, auto), gutter: 14pt,
           align-cells: (left + bottom, right + bottom),
           above: auto, below: auto) = block(above: above, below: below,
   grid(columns: cols, column-gutter: gutter, align: align-cells, a, b))
 
-// header-two-row — the two-zone header of swiss-grid / editorial-serif / keyline-corporate: the name on its OWN
-// row (spanning both columns), then title left | contact block right. The contact block never shares a y-band with
-// the name (OCR, y-sorting and grid extractors merge lines that do). Its column takes the block's natural width up
-// to `cap` of the measure, so a long contact list wraps inside its column and never crushes the title; the block
-// declares its rows with `contact-rows(n)`, and the contact-line gate FAILs when it wraps past them.
-#let header-two-row(name, title, contact, row-gutter: 6pt, cap: 55%, gutter: 14pt) = layout(size => {
+// header-two-row — the two-zone header of swiss-grid / editorial-serif / keyline-corporate / clause-index.
+// `align` picks the layout (ATS tradeoff, references/design/core.md):
+//   "top" (DEFAULT, ATS-safe): the name on its OWN row (spanning both columns), then title left | contact block right.
+//     The contact block never shares a y-band with the name (OCR, y-sorting and grid extractors merge lines that do).
+//   "bottom": name + title stacked on the left, contact block on the right, both bottom-aligned, so the contact
+//     block's last line sits on the title's baseline and its top rises beside the name (about 11-21 pt of header
+//     height saved). The contact block then SHARES y-bands with the name: use it only when verify's name-line
+//     check (`pdftotext -layout`) is clean.
+// Reading order in the content stream stays name, title, contact in both. The contact column takes the block's
+// natural width up to `cap` of the measure, so a long contact list wraps inside its column and never crushes the
+// title; the block declares its rows with `contact-rows(n)`, and the contact-line gate FAILs when it wraps past them.
+#let header-two-row(name, title, contact, row-gutter: 6pt, cap: 55%, gutter: 14pt, align: "top") = layout(size => {
   let w = calc.min(measure(contact).width, size.width * cap)
-  grid(columns: (1fr, w), column-gutter: gutter, row-gutter: row-gutter, align: (left + top, right + top),
-    grid.cell(colspan: 2, name), title, contact)
+  if align == "bottom" {
+    // ONE row, two cells, both bottom-aligned: the left cell stacks name then title (the title is its last line), the
+    // right cell is the contact block. Emission order stays name, title, contact (a rowspan would emit the contact
+    // before the title). A contact block taller than the left column pulls the title down onto its last line.
+    grid(columns: (1fr, w), column-gutter: gutter, align: (left + bottom, right + bottom),
+      {
+        set par(spacing: 0pt)
+        name
+        v(row-gutter)
+        title
+      },
+      contact)
+  } else {
+    assert(align == "top", message: "header-two-row: align must be \"top\" or \"bottom\"")
+    grid(columns: (1fr, w), column-gutter: gutter, row-gutter: row-gutter, align: (left + top, right + top),
+      grid.cell(colspan: 2, name), title, contact)
+  }
 })
 
 // photo — a header photo, cropped to a box. Vector/raster image, emits no
@@ -256,6 +277,31 @@
   }
 }
 
+// section — the section block: heading, optional rule, then the body, all in ONE unbreakable block (the section is never
+// split across pages, and the heading is never left alone at a page bottom). A family either defines its own `section`
+// or builds on this one: `#let section = wd-section(section.with(...))`. It never chooses a colour, size or face:
+// `title-st` styles the heading, `stroke` is the rule's stroke (e.g. `0.6pt + soft`), `mark` is an optional leading
+// glyph already styled by the caller (e.g. `box(width: 7pt, height: 7pt, fill: accent, baseline: 0pt)`).
+//   rule: "above"  a full-width rule ABOVE the heading (the boundary device of most families); `above-gap` sits between
+//                  rule and heading. The default.
+//         "inline" NO rule above: heading, then a thin rule filling the REST of the heading's own line, centred on the
+//                  text's x-height middle (`lift`, in em above the baseline). Saves the rule line's height; verify counts
+//                  a rule that starts on the heading line to the right of the text as the boundary device.
+//         none     no rule (whitespace only; verify FAILs a page with no device at all).
+#let section(t, body, rule: "above", stroke: 0.6pt + luma(190), title-st: it => text(weight: "bold", it),
+             mark: none, mark-gap: 7pt, lift: 0.30em, inline-gap: 8pt, above: 16.5pt, above-gap: 4pt, below: 8pt,
+             rhythm: 1.0, airy: false) = {
+  assert(rule in ("above", "inline", none), message: "section: rule is \"above\", \"inline\" or none")
+  block(breakable: false, above: above * rhythm * if airy { 1.25 } else { 1 }, below: 0pt)[
+    #if rule == "above" { line(length: 100%, stroke: stroke); v(above-gap * rhythm) }
+    #if mark != none { mark; h(mark-gap) }#title-st(t)#if rule == "inline" {
+      h(inline-gap); box(width: 1fr, height: 0pt, baseline: -lift, line(length: 100%, stroke: stroke))
+    }
+    #v(below * rhythm)
+    #block(above: 0pt, below: 0pt, width: 100%, body)
+  ]
+}
+
 // Workday recognises an in-progress job ONLY when its end is the English word
 // "Present" (references/workday.md rule 6): any localised word ("présent",
 // "aujourd'hui", "actualidad"...) leaves Location empty, never ticks "I
@@ -265,6 +311,28 @@
 // French « févr. » is not recognised (Workday falls back to January); the full
 // « février » is (references/workday.md rule 9).
 #let wd-present(d) = if type(d) == str { d.trim().replace(wd-present-re, "Present").replace(regex("(?i)\bfévr\."), "février") } else { d }
+
+// entry-clr / entry-above — the two measured quantities `entry` and `employer-role` share (both need a
+// `context`): `entry-clr` is the smallest role-baseline -> org-line-top distance at which the role row's
+// descender box and the org line's ascender box do not touch; `entry-above` is the gap ABOVE an entry
+// (`above` as given, else the formula below, never scaled by `rhythm` here: the caller scales an explicit one).
+#let entry-clr(role-st, date-st, org-st, meta-size) = {
+  let ht(c) = measure(c).height
+  let dsc(st) = ht(st(text(top-edge: "baseline", bottom-edge: "descender")[gy]))
+  let o(t) = ht(text(size: meta-size, org-st(text(top-edge: t, bottom-edge: "baseline")[Hd])))
+  calc.max(dsc(role-st), dsc(date-st)) + o("ascender") - o("cap-height")
+}
+#let entry-above(above, clr, gap, lift, grp: 0pt) = {
+  // The list-item gap (`#set list(spacing:)`, the leading when unset): the entry gap is at least 1.25x it
+  // (+0.1em), so line leading < item gap < entry gap holds (the gate wants the entry gap >= 1.2x the
+  // largest gap inside an entry). `grp`: the extra gap a `grp-gap` adds inside a role (the largest gap inside
+  // it is then the list gap + `grp`), so a role boundary still clears 1.2x it.
+  let li-gap = (if list.spacing == auto { par.leading.to-absolute() } else { list.spacing.to-absolute() }) + grp
+  if above != auto { above } else {
+    calc.max(1.4 * par.leading.to-absolute(), clr + gap.to-absolute() + lift.to-absolute(),
+             1.25 * li-gap + 0.1em.to-absolute())
+  }
+}
 
 // ---------------------------------------------------------------- entries
 // entry — the ONE experience/education entry mechanic, and the only place the
@@ -292,7 +360,9 @@
            org-st: it => text(weight: "semibold", it),
            note-st: it => it,
            sep: [ — ], meta-size: 9pt, gap: 1.5pt,
-           above: auto, lift: 0.1em, below: 5.5pt, rhythm: 1.0, expected: false) = context {
+           above: auto, lift: 0.1em, below: 5.5pt, rhythm: 1.0, expected: false,
+           // date-inline: true forces the inline date (one consistent date style per document; inline is the extractor-safe form)
+           date-inline: false) = context {
   // `rhythm` (the family's `#let rhythm`) stretches the inter-block gaps of the entry (`above`,
   // `below`); `gap` and `lift` are font clearances inside it and stay as given.
   let below = below * rhythm
@@ -303,10 +373,7 @@
   // role row's descender box and the org line's ascender box (what pdftotext
   // boxes) do not touch; `gap` is the clearance kept on top of it. Both
   // reading-order conditions depend on that box gap staying > 0.
-  let ht(c) = measure(c).height
-  let dsc(st) = ht(st(text(top-edge: "baseline", bottom-edge: "descender")[gy]))
-  let o(t) = ht(text(size: meta-size, org-st(text(top-edge: t, bottom-edge: "baseline")[Hd])))
-  let clr = calc.max(dsc(role-st), dsc(date-st)) + o("ascender") - o("cap-height")
+  let clr = entry-clr(role-st, date-st, org-st, meta-size)
   // Gap ABOVE the entry (to the previous entry's last line): at least 1.4x the
   // body leading (the gap between two wrapped lines inside the entry; a clearly
   // larger step than the bullet pitch, still below the section gap), at
@@ -317,11 +384,7 @@
   // (+0.1em), so line leading < item gap < entry gap holds, with the entry still reading as one unit
   // (the gate wants the entry gap >= 1.2x the largest gap inside an entry) when a family opens its
   // item gap above its leading.
-  let li-gap = if list.spacing == auto { par.leading.to-absolute() } else { list.spacing.to-absolute() }
-  let ab = if above != auto { above } else {
-    calc.max(1.4 * par.leading.to-absolute(), clr + gap.to-absolute() + lift.to-absolute(),
-             1.25 * li-gap + 0.1em.to-absolute())
-  }
+  let ab = entry-above(above, clr, gap, lift)
   let dated = has-text(dates)
   let line = [#org-st(org)#if note != none [#note-st([#sep#note])]]
   let has-line = has-text(org) or has-text(note)
@@ -359,7 +422,7 @@
       // first line may stop short of the date), a wrapping role — goes inline.
       let dw = measure(date-st(dates)).width
       let lw = if has-line { measure(text(size: meta-size, line)).width } else { 0pt }
-      let right = (measure(role-st(role)).width <= size.width - dw
+      let right = not date-inline and (measure(role-st(role)).width <= size.width - dw
         and lw >= size.width - dw + 0.5pt and lw <= size.width)
       head(not right)
     }) })
@@ -383,6 +446,77 @@
     }
   }
 }
+
+// employer — a multi-role employer: ONE employer line (name, place), then the roles
+// stacked under it, indented. Use it when the same employer had 2+ roles or terms
+// (promotion, co-op then full-time); a single role stays a plain `entry`.
+//
+//     #employer("Acme Corp", "Springfield, ST", rhythm: rhythm)[
+//       #employer-role("Developer", "Full-time", "2022 – 2024", none, rhythm: rhythm)[
+//         - Built the thing
+//       ]
+//       #employer-role("Developer Intern", "Co-op", "2021", none, rhythm: rhythm)[
+//         - Built a smaller thing
+//       ]
+//     ]
+//
+// The employer line is `sticky` (never left alone at a page bottom) and is a plain
+// line of text before the first role's date, so the reading order stays
+// employer -> role -> date. Styling is injected like `entry`'s: `name-st` / `place-st`
+// are `it => …` functions; the defaults are neutral: the name is 12pt bold, one step above the
+// roles' 11pt bold, so the employer reads as the level above them.
+#let employer(name, place, body, name-st: it => text(size: 12pt, weight: "bold", it),
+              place-st: it => it, sep: [ — ], above: auto, below: 5pt, indent: 8pt, rhythm: 1.0) = context {
+  // `above`: the gap over the employer line when it follows earlier content (an employer boundary reads
+  // stronger than a role boundary, which reads stronger than a bullet gap): by default one step (1.35x)
+  // over the role gap `employer-role` computes (grp-gap headroom included), scaled by `rhythm`; an explicit
+  // one is scaled too. `below` stays tight: the line is glued to its first role.
+  let ab = if above == auto { 1.35 * entry-above(auto, entry-clr(it => text(size: 11pt, weight: "bold", it),
+    it => text(size: 9pt, weight: "bold", it), it => text(weight: "semibold", it), 9pt), 1.5pt, 0.1em,
+    grp: 0.3em.to-absolute()) * rhythm } else { above * rhythm }
+  block(above: ab, below: below * rhythm, sticky: true)[#head-mark("employer", name)#name-st(name)#if has-text(place) [#place-st([#sep#place])]]
+  // the roles sit in one block: the first role's `above` is dropped at its start (it keeps the tight `below`
+  // gap under the employer line), every later role's `above` is the regular entry gap
+  block(above: 0pt, below: 0pt, width: 100%, pad(left: indent, body))
+}
+
+// employer-role — one role under an `employer`: an `entry` (title, employment type in the org
+// slot, dates, optional descriptor) followed by its bullets, UNBREAKABLE as a unit
+// like every entry (the section holds it whole; the gate counts a split as a FAIL).
+// `kind` is the employment type ("Co-op", "Full-time", "Part-time"). Styling and the
+// remaining parameters pass straight to `entry` (`role-st`, `date-st`, `org-st`,
+// `note-st`, `rhythm`…). The gap above the role is the block's own `above` (the same value `entry`
+// computes: Typst drops the `above` of a block's first child, so it cannot live inside the unbreakable
+// block); `above:` overrides it, scaled by `rhythm` like `entry`'s. The first role under an `employer`
+// loses it (start of the employer's block) and keeps the employer's tight `below`.
+#let employer-role(title, kind, dates, note, body, above: auto, rhythm: 1.0, ..args) = context {
+  let named = args.named()
+  let g(k, d) = named.at(k, default: d)
+  let clr = entry-clr(g("role-st", it => text(size: 11pt, weight: "bold", it)),
+                      g("date-st", it => text(size: 9pt, weight: "bold", it)),
+                      g("org-st", it => text(weight: "semibold", it)), g("meta-size", 9pt))
+  let ab = entry-above(if above == auto { auto } else { above * rhythm }, clr, g("gap", 1.5pt), g("lift", 0.1em),
+                       grp: 0.3em.to-absolute())
+  block(breakable: false, above: ab, below: 0pt, width: 100%)[
+    #entry(title, kind, dates, note, above: 0pt, rhythm: rhythm, ..args)
+    #body
+  ]
+}
+
+// grp / grp-gap — a run-in label for a group of bullets under one role, for a long
+// role (about 6+ bullets over distinct areas) that should read as groups. The label
+// opens the group's FIRST bullet; `grp-gap()` goes between groups, as a `v(..)` between
+// list runs (it never splits a list, so the markers and spacing stay the list's own):
+//
+//     - #grp[Notifications] Restarted a stalled project
+//     - Implemented alerts for orders
+//     #grp-gap(rhythm: rhythm)
+//     - #grp[Tools] Built an internal tool
+//
+// `sep` closes the label ("·", ":"); `st` styles it (default bold); `grp-gap`'s `gap` is scaled by `rhythm`
+// (pass the family's `rhythm`).
+#let grp(label, sep: none, st: it => text(weight: "bold", it)) = st([#label#if sep != none [~#sep]])
+#let grp-gap(gap: 0.2em, rhythm: 1.0) = v(gap * rhythm)
 
 // srow — the extraction-safe skills row: ONE paragraph per category, the label
 // immediately followed by its items in the emission order. Verified failure

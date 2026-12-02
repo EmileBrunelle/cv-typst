@@ -790,3 +790,5 @@ Snapshot of the URLs behind the citations in `references/`, verified around 2026
 - S886 — CIPS — « Computer Science Accredited Programs » (undated, consulted 2026-12-01) — https://cips.ca/accreditation/accredited/computerscience/
 - S887 — Gouvernement du Québec — « Alternance travail-études » (undated, consulted 2026-12-01) — https://www.quebec.ca/education/cegeps-colleges-prives/etudier/concilier-travail-etudes/a-propos
 - S888 — Gouvernement du Québec, ministère de l'Enseignement supérieur — « Régime budgétaire et financier des établissements privés d'ordre collégial », 2025-2026 (September 2025, consulted 2026-12-01) — https://cdn-contenu.quebec.ca/cdn-contenu/adm/min/education/publications-adm/cegeps/services-administratifs/Regle-budgetaire-cegeps/Regime-budgetaire-cegeps-prives_2025-2026-sept2025.pdf
+- S889 — ABET — « Mutual Recognition Agreements » (undated, consulted 2026-12-01) — https://www.abet.org/global-presence/mutual-recognition-agreements/
+- S890 — ABET — Engineers Canada mutual recognition agreement, eligibility (undated, consulted 2026-12-01) — https://abet.org/?p=443

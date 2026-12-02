@@ -118,7 +118,7 @@
   #let rcell(l, val) = [#text(size: 7pt, weight: "bold", fill: ink)[#upper(l)] #val]
   #header-two-row(
     [#text(font: dispf, size: 22pt, weight: "bold")[#doc-name]],
-    [#text(size: 10.5pt, weight: "medium")[[Target title, as in the facts or posting] — [Degree, if the facts state it]]
+    [#text(size: 10.5pt, weight: "medium")[[Target title, as in the facts or posting] — [Degree, always when stated]]
   #v(2pt * rhythm)
   // REFERENCE ROW — one flowing paragraph, never a grid of stacked cells.
   // MEASURED TRAPS: the left cell is the only place for these rows. Full width below the contact block, poppler
@@ -131,7 +131,7 @@
   // moment a cell stacks two, the reader sweeps the row before it descends.
   #text(size: 8.5pt)[#rcell("Location", [\[City, Region\]]) #h(5pt)
     #rcell("Availability", [\[Two weeks’ notice\]]) #h(5pt)
-    #rcell("Authorization", [\[Authorized to work\]])]
+    #rcell("Authorization", [\[If required\]])]
   #v(2pt * rhythm)
   // SPECIALITIES LINE: the skills the facts support, linear, NO letterspacing
   // (it extracts as "N E X T" and stops matching), each item boxed so it can

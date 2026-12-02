@@ -349,7 +349,7 @@ def test_font_fallback(check: Check, py: str, scratch: Path) -> None:
 
 # ---- header contact block: bounded column, honest row count (swiss-grid, editorial-serif, keyline-corporate, clause-index)
 
-_TITLE_WORDS = {"Target", "title,", "as", "in", "the", "facts", "or", "posting]", "—", "[Degree,", "if", "state", "it]"}
+_TITLE_WORDS = {"Target", "title,", "as", "in", "the", "facts", "or", "posting]", "—", "[Degree,", "always", "when", "stated]"}
 
 
 def _title_lines(pdf: Path) -> int:
