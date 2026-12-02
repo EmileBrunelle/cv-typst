@@ -31,8 +31,15 @@ TOPIC_WORDS = {
 }
 # Case-sensitive: the lowercase word is common English ("us"); the uppercase token is the country.
 CASE_SENSITIVE = {"us"}
+# Place and credential tokens the folder names do not yield (cities, metro shorthand, a country's degree abbreviations).
+# Matched case-sensitively on the raw text, accents folded; "DEC" is an uppercase whole word (the month is "Dec").
+EXTRA_TOKENS = ("Montreal", "Ottawa", "Toronto", "Kanata", "Richmond Hill", "GTA", "DEC", "B.Eng.")
 # A paper format, not a market rule (SKILL.md rule 5 states it as a margin example).
 FORMAT_PHRASES = re.compile(r"\bUS Letter\b")
+
+
+def _fold_accents(text):
+    return unicodedata.normalize("NFD", text).encode("ascii", "ignore").decode()
 
 
 def _fold(text):
@@ -73,6 +80,8 @@ def find_market_names(text, names):
             found = re.search(rf"\b{pattern}\b", folded)
         if found:
             hits.append(name)
+    raw = _fold_accents(text)
+    hits.extend(t for t in EXTRA_TOKENS if re.search(rf"(?<![\w.]){re.escape(t)}(?![\w])", raw))
     return hits
 
 
@@ -88,6 +97,8 @@ def test_detector_finds_a_name_and_ignores_paths():
     assert find_market_names("Dates run oldest first in Japan.", names) == ["japan"]  # positive control
     assert find_market_names("Margins on US Letter.", names) == []
     assert find_market_names("The US market.", names) == ["us"]
+    assert find_market_names("Kanata, Montréal, Richmond Hill, a DEC, B.Eng. and GTA.", names) == ["Montreal", "Kanata", "Richmond Hill", "GTA", "DEC", "B.Eng."]
+    assert find_market_names("Dec 2023, decimal, decade.", names) == []  # control: month and substrings are not tokens
     assert find_market_names("See [x](regional/asia/east-asia/japan.md) and `asia/japan.md`.", names) == []
     assert find_market_names("Measured on Tokyo (Japan) input.", names) == ["japan"]  # prose is scanned
     assert find_market_names("For `Japan` employers, write the date first.", names) == ["japan"]  # a backticked word too

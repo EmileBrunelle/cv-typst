@@ -4,7 +4,7 @@ The language reference is online only (Typst docs); `man typst` and `--help` cov
 
 ## Escaping in prose (markup mode)
 
-Escape `\#  \$  \[  \]  \~  \@` in generated text. A literal tilde (`~25 users`, `~3 yrs`) is the easy one to miss: write `\~25`; the gate FAILs on an unescaped `~` that starts a word. Unescaped: `#` starts code (`C#` → *error: expected expression*), `~` silently becomes a non-breaking space (used on purpose in `#cat~:` for French), `@` starts a reference, `$` starts math.
+Escape `\#  \$  \[  \]  \~  \@` in generated text. A literal tilde (`~25 users`, `~3 yrs`) is the easy one to miss: write `\~25`; the gate FAILs on an unescaped `~` that starts a word. Unescaped: `#` starts code (`C#` → *error: expected expression*), `~` silently becomes a non-breaking space (used on purpose in `#cat~:` for French); a multi-word product, tool or organization name is joined with `~` between its words so it never splits at a line end (rule only: no gate), `@` starts a reference, `$` starts math.
 
 ## Mistakes agents actually make (each observed in a cold run)
 

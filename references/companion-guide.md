@@ -37,7 +37,7 @@ An optional multi-page PDF delivered alongside the CVs. Offer it once the CVs ar
 - Convert: `## ` → `= `, `### ` → `== `; escape in body lines: `#` `$` `[` `]` `~` `@` (Typst syntax); keep `*bold*` as-is.
 - One document: CV design tokens + `#show heading` rules (level 1 = chapter style + `pagebreak(weak: true)`), title page, then `#outline(title: [...], depth: 1)` — depth 1: a level-2 outline of a 15-page guide overflows its page and looks worse than it helps.
 - Footer with document name + page number.
-- Verify like a CV: compile, check the page count is sane, render a few pages and look at them (TOC balance, no orphan headings). Fill targets do NOT apply to the guide — normal document rhythm is fine.
+- Verify like a CV: compile, check the page count is sane, render a few pages and look at them (TOC balance, no orphan headings: a section heading never sits alone at the bottom of a page, measured on the render, not eyeballed; no verify gate covers the guide). Every link is clickable (`#link`), targets the exact page or anchor, and was opened during the build. Fill targets do NOT apply to the guide — normal document rhythm is fine.
 - After every edit round, re-check internal cross-references: chapter numbers cited in prose ("see chapter 4") silently rot when chapters are merged or reordered — grep every "chapitre/chapter N" against the real heading list, including in the delivery README.
 
 ## Derived editable formats

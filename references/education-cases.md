@@ -16,7 +16,7 @@ Universal rule: the CV never implies a diploma the candidate does not hold. Writ
 
 ## Transfer between institutions or programs
 - The degree-granting institution is the education entry. A previous institution is listed as studies (never as a diploma) with its own date range when relevant to the target job. Penn: transfer schools "formatted consistently with school name, location, and dates" (« Write a Resume/CV », consulted 2026-11).
-- Credit recognition goes in parentheses on the previous institution's line, e.g. "Software Engineering (B.Eng. program, not completed) — University A · 2018–2020 · 60 ECTS recognized toward the B.Sc. at University B".
+- Credit recognition goes in parentheses on the previous institution's line, e.g. "Software Engineering (bachelor's program, not completed) — University A · 2018–2020 · 60 ECTS recognized toward the B.Sc. at University B".
 - Program change (same institution or not): one entry per diploma obtained, naming the program completed; an abandoned program follows the studies-stopped rule (a sub-line when relevant). If both programs were completed, list both diplomas normally.
 - Never merge two institutions into one entry or one date range.
 

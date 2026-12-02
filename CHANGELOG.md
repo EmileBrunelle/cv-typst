@@ -2,6 +2,11 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Versions are the `version:` in `SKILL.md`; hashes point to the release commit.
 
+## 0.16.1 - 2026-12-02
+
+- References: 0.16.0 market examples (Canadian city and degree names, the pre-university DEC) removed from `ats.md`, `steps/3-versions.md` and `education-cases.md` (generic rules now use placeholders, including `<Degree> program` in `ats.md` and a placeholder credential example); `ats.md` Summary scope allows the residence statement; `tests/unit/test_steps_market_neutral.py` also scans for city, metro and degree tokens the folder names do not yield (mutation-checked).
+- References: final sweep and clean delivery (`steps/7-review.md`, `steps/8-deliver.md`: every session correction grepped in every output file; delivered folder holds only deliverables); multi-word names joined with `~` (`typst-primer.md`); companion guide links clickable, exact and opened, no orphaned heading (`companion-guide.md`); the gloss of local institutions and diplomas (`regional.md`) shows the degree's value through the reader's trusted reference (recognized accreditation or equivalent degree), never size or rankings; location precision follows the reader's distance (`ats.md`: near the job exact city + region, distant region metro city + region, another country metro city + country, names in the CV's language; mixing intended, replaces "one location format everywhere"; `reviews.md` checklist item 1 now points to that rule).
+
 ## 0.16.0 - 2026-12-01
 
 - Library: `entry(date-inline: true)` (`templates/lib.typ`) forces the inline date ("Role · Dates") even where the org/note line would anchor a right-flushed one, so a document can use one date style throughout (the inline form is the extractor-safe one); default `false` keeps the automatic rule unchanged (`tests/unit/test_lib_entry_date_inline.py`, measured on compiled PDFs).
