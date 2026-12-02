@@ -46,6 +46,8 @@ def _build(tmp_path, body, page='#set page(width: 12cm, height: auto, margin: 1c
 
 def _words(typ):
     """[(page, text, ymin, ymax)] of the compiled PDF, reading order."""
+    if shutil.which("pdftotext") is None:
+        pytest.skip("pdftotext (poppler) not installed")
     pdf = typ.with_suffix(".pdf")
     typst.compile(str(typ), output=str(pdf))
     xml = subprocess.run(["pdftotext", "-bbox", str(pdf), "-"], capture_output=True, text=True, check=True).stdout
