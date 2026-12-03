@@ -2,7 +2,7 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Versions are the `version:` in `SKILL.md`; hashes point to the release commit.
 
-## Unreleased
+## 0.17.1 - 2026-12-03
 
 - Verify: new `scripts/verify_guide.py guide.typ` (code in `vitae/verify/guide.py`), the companion guide's first gate: FAILs a heading (read from `query(heading)` on the source, any level or language, no word list) that is the last text line of a page other than the last, running footer set aside (the footer must end every page but at most one); numbered headings are matched on Typst's displayed number, and complex numbering content FAILs "number not measurable"; the message names the heading and the page. The heading query (`groups/query.py`) never drops a heading because of its numbering (`num`/`numbered` fields; `norm_heading` renamed in `core/base.py`). `companion-guide.md` no longer says that no gate covers the guide.
 - CI: a push that touches only Markdown runs only the new `docs` workflow (`pytest -m markdown`, about 1 billed minute instead of about 9); a `markdown` marker plus an AST guard test (`tests/unit/test_markdown_marker.py`) make sure every test that reads repo Markdown carries it; Markdown under `tests/` still runs the full CI.
