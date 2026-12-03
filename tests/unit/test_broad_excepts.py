@@ -247,7 +247,7 @@ class TestTextGates:
         self._use(monkeypatch, NotImplementedError("unsupported"))
         monkeypatch.setattr(text, "boxes_unavailable", lambda pdf: "")
         monkeypatch.setattr(text, "bbox_pages", lambda pdf: [])
-        monkeypatch.setattr(text, "render_pages_png", lambda *a, **k: [])
+        monkeypatch.setattr(text, "render_hidden_pages", lambda *a, **k: None)
         monkeypatch.setattr(text, "check_pdf_metadata", lambda pdf: [])
         msgs = text.check_hidden_text("x.pdf")
         assert any(lvl is text.Level.WARN and m.startswith("hidden-text pypdf scan failed: NotImplementedError")

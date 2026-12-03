@@ -8,6 +8,8 @@ import pytest
 from vitae.core.level import Level
 from vitae.verify import jsonout, registry
 
+pytestmark = pytest.mark.markdown   # skill_version() reads the real SKILL.md
+
 
 def _run(capsys, argv, dispatch):
     rc, footer = jsonout.run_json(argv, dispatch)

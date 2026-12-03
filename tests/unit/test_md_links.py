@@ -6,6 +6,8 @@ import subprocess
 import pytest
 from _paths import ROOT
 
+pytestmark = [pytest.mark.lint, pytest.mark.markdown]
+
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 HEADING = re.compile(r"^#{1,6}\s+(.*?)\s*#*\s*$")
 
@@ -44,7 +46,6 @@ def anchors(path):
     return out
 
 
-@pytest.mark.lint
 def test_relative_md_links_resolve():
     errors = []
     for src in md_files():

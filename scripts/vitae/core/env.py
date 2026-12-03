@@ -314,8 +314,15 @@ def check_pdf_tools() -> PdfCheck:
     in the output."""
     if shutil.which("pdfinfo") and shutil.which("pdftotext"):
         if not shutil.which("pdftoppm"):
+            if importable("pypdfium2"):
+                print("DEGRADED  poppler-utils: pdftotext and pdfinfo found, pdftoppm missing. The hidden-text ink check "
+                      "(also used by verify_letter.py / verify_academic.py) renders with pypdfium2 instead.")
+                print("  Weaker without a WARN: group proximity falls back to the pdftotext box gap instead of the ink gap")
+                print("  poppler (academic mode only): install `poppler-utils` (or `poppler`) with the system package manager")
+                return PdfCheck(True, "poppler")
             print("DEGRADED  poppler-utils: pdftotext and pdfinfo found, pdftoppm missing. SKIPPED (WARN):")
-            print("  - hidden-text ink check (also used by verify_letter.py / verify_academic.py)")
+            print("  - hidden-text ink check (also used by verify_letter.py / verify_academic.py); "
+                  f"`{_pip('pypdfium2')}` renders it without pdftoppm")
             print("  Weaker without a WARN: group proximity falls back to the pdftotext box gap instead of the ink gap")
             print("  poppler (academic mode only): install `poppler-utils` (or `poppler`) with the system package manager")
             return PdfCheck(True, "poppler")

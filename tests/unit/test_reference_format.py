@@ -8,7 +8,7 @@ import re
 
 import pytest
 
-pytestmark = pytest.mark.lint
+pytestmark = [pytest.mark.lint, pytest.mark.markdown]
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 SCOPE = ("references/regional/", "references/certifications/", "references/fields/")

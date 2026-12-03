@@ -8,6 +8,8 @@ import unicodedata
 import pytest
 from _paths import ROOT
 
+pytestmark = pytest.mark.markdown
+
 REGIONAL = ROOT / "references" / "regional"
 REFERENCES = ROOT / "references"
 # Each exclusion is a file or tree whose job is to name markets or bodies, not a general rule.

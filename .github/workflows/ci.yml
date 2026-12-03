@@ -1,9 +1,15 @@
 name: ci
 
+# A push or PR that touches only Markdown skips this workflow: docs.yml runs the tests that read .md files
+# (`pytest -m markdown`; tests/unit/test_markdown_marker.py keeps that set complete). Negations come after
+# `**`: any non-Markdown file runs everything. tests/**/*.md stay here: tests/language/*-facts.md feed the
+# template-compiling integration checks (typst needed), which docs.yml does not run.
 on:
   push:
     branches: [main]
+    paths: ['**', '!**/*.md', 'tests/**/*.md']
   pull_request:
+    paths: ['**', '!**/*.md', 'tests/**/*.md']
 
 permissions:
   contents: read

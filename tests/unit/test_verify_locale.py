@@ -6,7 +6,10 @@ import subprocess
 import sys
 
 import _locale_probe
+import pytest
 from _paths import SKILL_MD
+
+pytestmark = pytest.mark.markdown
 
 
 def _expected_version():

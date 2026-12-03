@@ -15,7 +15,7 @@ import os
 import re
 import shutil
 import tempfile
-from collections.abc import Callable, Generator, Sequence
+from collections.abc import Callable, Generator, Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from types import ModuleType
@@ -647,21 +647,28 @@ def _pdfium_bbox_pages(pdf: str) -> tuple[list[tuple[float, float, list[WordBox]
         return None, f"{type(e).__name__}: {e}"[:120]
 
 
-def pdfium_render(pdf: str, ppi: int, gray: bool = False, pages: Sequence[int] | None = None) -> list[Image.Image]:
-    """One PIL image per page (1-based `pages`, default all) rendered by pypdfium2, cropped to
-    the size pdftoppm gives (pdfium rounds a page's pixel size up one row more often)."""
+def pdfium_render_iter(pdf: str, ppi: int, gray: bool = False, pages: Sequence[int] | None = None) -> Iterator[Image.Image]:
+    """One PIL image per page (1-based `pages`, default all) rendered by pypdfium2 one at a time, cropped to the size
+    pdftoppm gives (pdfium rounds a page's pixel size up one row more often). Only the page being rendered is live."""
     doc = pdfium_doc(pdf)
     scale = ppi / 72.0
-    out: list[Image.Image] = []
     for n in (pages if pages is not None else range(1, len(doc) + 1)):
         pg = doc[n - 1]
         pw, ph = pg.get_size()
-        im = pg.render(scale=scale, grayscale=gray).to_pil()
+        # RGBX (rev_byteorder + prefer_bgrx) is a layout Pillow shares instead of copying into a second buffer
+        im = pg.render(scale=scale, grayscale=gray, rev_byteorder=True, prefer_bgrx=True).to_pil()
         want = (math.ceil(pw * scale - 1e-3), math.ceil(ph * scale - 1e-3))
         if im.size[0] > want[0] or im.size[1] > want[1]:
             im = im.crop((0, 0, min(im.size[0], want[0]), min(im.size[1], want[1])))
-        out.append(im.convert("L" if gray else "RGB"))
-    return out
+        out = im.convert("L") if gray else im
+        del im   # the suspended generator must not pin the uncropped image
+        yield out
+        del out
+
+
+def pdfium_render(pdf: str, ppi: int, gray: bool = False, pages: Sequence[int] | None = None) -> list[Image.Image]:
+    """`pdfium_render_iter` as a list of "L"/"RGB" images (every page raster held at once: for callers that need them all)."""
+    return [im if im.mode in ("L", "RGB") else im.convert("RGB") for im in pdfium_render_iter(pdf, ppi, gray, pages)]
 
 
 def render_pages_png(pdf: str, tmp: str, ppi: int = HIDDEN_PPI) -> list[str]:
@@ -672,11 +679,44 @@ def render_pages_png(pdf: str, tmp: str, ppi: int = HIDDEN_PPI) -> list[str]:
             paths.append(os.path.join(tmp, f"h-{n}.png"))
             im.save(paths[-1])
         return paths
+    return render_pages_png_poppler(pdf, tmp, ppi)
+
+
+def render_pages_png_poppler(pdf: str, tmp: str, ppi: int) -> list[str]:
+    """PNG paths per page via pdftoppm, [] when it is missing."""
     if not shutil.which("pdftoppm"):
         return []
     proc.run(["pdftoppm", "-r", str(ppi), "-png", pdf, os.path.join(tmp, "h")], proc.POPPLER_S)
     return sorted(glob.glob(os.path.join(tmp, "h*.png")),
                   key=_png_number)
+
+
+def _pdfium_then_pdftoppm(pdf: str, tmp: str, ppi: int) -> Iterator[str | Image.Image | None]:
+    """The pypdfium2 rasters one page at a time; if pypdfium2 raises on page N, pdftoppm renders the document and
+    its pages N onwards follow (none when pdftoppm is missing: no ink check for those pages)."""
+    done = 0
+    try:
+        for im in pdfium_render_iter(pdf, ppi):
+            yield im
+            done += 1
+        return
+    except (RuntimeError, OSError, ValueError):   # PdfiumError is a RuntimeError; a page that cannot render or decode
+        pass
+    rest = render_pages_png_poppler(pdf, tmp, ppi)
+    yield from rest[done:]   # shorter than the page count when pdftoppm is missing: the consumer reads the gap as no raster
+
+
+def render_hidden_pages(pdf: str, tmp: str, ppi: int = HIDDEN_PPI) -> Iterator[str | Image.Image | None] | None:
+    """The rasters of the hidden-text ink check, one per page, produced lazily (one page live at a time): pypdfium2
+    renders them in memory whichever backend reads the text (no PNG written and decoded again); if it raises
+    mid-document, or is not installed, the pdftoppm PNG paths. None when neither renderer is there."""
+    if importable("pypdfium2"):
+        if pdf_backend() == "pdfium" or not shutil.which("pdftoppm"):
+            return pdfium_render_iter(pdf, ppi)
+        return _pdfium_then_pdftoppm(pdf, tmp, ppi)
+    if not shutil.which("pdftoppm"):
+        return None
+    return iter(render_pages_png_poppler(pdf, tmp, ppi))
 
 
 def pdf_unreadable(pdf: str) -> bool:

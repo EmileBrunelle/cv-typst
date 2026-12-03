@@ -10,7 +10,7 @@ import pytest
 import yaml
 from _paths import SKILL_MD
 
-pytestmark = pytest.mark.lint
+pytestmark = [pytest.mark.lint, pytest.mark.markdown]
 
 
 def _frontmatter() -> str:

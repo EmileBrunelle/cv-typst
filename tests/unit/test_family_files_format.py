@@ -8,6 +8,8 @@ import pytest
 from _paths import ROOT
 from vitae.design.tables import FAMILIES
 
+pytestmark = pytest.mark.markdown
+
 DIR = ROOT / "references" / "design" / "families"
 HEADER = re.compile(r"^## (\d+)\. (\S+) — .+ · register: \S.*$")
 BULLET = re.compile(r"^- \*\*([^*]+)\*\*(:| \(.*\)[.:])?")

@@ -344,6 +344,44 @@ class TestRender:
         ims = pdf.pdfium_render(two_page, 72, gray=True, pages=[2])
         assert len(ims) == 1 and ims[0].mode == "L" and ims[0].size == (200, 100)
 
+    @staticmethod
+    def _fail_on_page(monkeypatch, fail_at):
+        """pypdfium2 renders pages 1..fail_at-1, then raises (as a PdfiumError, a RuntimeError, does)."""
+        real = pdf.pdfium_render_iter
+
+        def flaky(path, ppi, gray=False, pages=None):
+            for n, im in enumerate(real(path, ppi, gray, pages), 1):
+                if n == fail_at:
+                    raise RuntimeError("Failed to load page.")
+                yield im
+        monkeypatch.setattr(pdf, "pdfium_render_iter", flaky)
+        monkeypatch.setattr(pdf, "pdf_backend", lambda: "poppler")
+        monkeypatch.setattr(pdf, "importable", lambda name: True)
+
+    @pytest.mark.skipif(not shutil.which("pdftoppm"), reason="pdftoppm missing")
+    def test_hidden_pages_fall_back_to_pdftoppm_when_pdfium_raises_mid_document(self, two_page, tmp_path, monkeypatch):
+        self._fail_on_page(monkeypatch, 2)
+        it = pdf.render_hidden_pages(two_page, str(tmp_path), 72)
+        assert it is not None
+        got = list(it)
+        assert isinstance(got[0], Image.Image)   # page 1 came from pypdfium2
+        assert isinstance(got[1], str) and got[1].endswith(".png")   # page 2 from pdftoppm
+        assert len(got) == 2
+
+    def test_hidden_pages_without_pdftoppm_stop_where_pdfium_stopped_so_the_lost_pages_have_no_raster(self, two_page, tmp_path, monkeypatch):
+        self._fail_on_page(monkeypatch, 2)
+        monkeypatch.setattr(pdf, "render_pages_png_poppler", lambda *a: [])
+        monkeypatch.setattr(pdf.shutil, "which", lambda name: "/x/pdftoppm")
+        it = pdf.render_hidden_pages(two_page, str(tmp_path), 72)
+        assert it is not None
+        got = list(it)
+        assert len(got) == 1 and isinstance(got[0], Image.Image)   # hidden_word_stats reads a missing page as no raster
+
+    def test_hidden_pages_are_rendered_lazily_one_at_a_time(self, two_page, tmp_path):
+        it = pdf.render_hidden_pages(two_page, str(tmp_path), 72)
+        assert it is not None and not isinstance(it, list)
+        assert next(it) is not None
+
     def test_render_pages_writes_one_png_per_page(self, two_page, tmp_path):
         out = tmp_path / "out"
         paths = pdf.render_pages(two_page, str(out), 72)

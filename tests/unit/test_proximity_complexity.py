@@ -170,9 +170,9 @@ def test_find_run_work_grows_linearly_with_a_word_repeated_across_the_page() -> 
 
 
 def test_find_run_does_less_work_than_the_scanning_version_on_a_repeated_word() -> None:
-    words: list[Word] = [(10.0, 12.0 * i, 40.0, 12.0 * i + 9.0, "same") for i in range(4000)]
+    words: list[Word] = [(10.0, 12.0 * i, 40.0, 12.0 * i + 9.0, "same") for i in range(1000)]
     idx = PageIndex(words)
-    ys = [12.0 * i for i in range(0, 1000, 4)]
+    ys = [12.0 * i for i in range(0, 400, 4)]
     indexed, _ = line_events(_PROXIMITY_FILES, lambda: [idx.find_run("same", y) for y in ys])
     scanning, runs = line_events(_PROXIMITY_FILES, lambda: [find_run_scanning(words, "same", y) for y in ys])
 

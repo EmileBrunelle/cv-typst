@@ -78,6 +78,7 @@ addopts = "--strict-markers"
 markers = [
     "integration: spawns subprocesses, uses external binaries or real sockets",
     "lint: repo ratchet over the checked-in files (SKILL.md, Markdown, references), not over code behaviour",
+    "markdown: reads checked-in .md files; .github/workflows/docs.yml runs `-m markdown` on pushes that touch only Markdown",
     "slow: bounds the wall time of a worst-case input (complexity regression), still seconds at most",
 ]
 

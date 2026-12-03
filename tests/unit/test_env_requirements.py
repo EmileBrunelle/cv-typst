@@ -5,6 +5,8 @@ import re
 import pytest
 from vitae.core import env
 
+pytestmark = pytest.mark.markdown
+
 SAMPLE = '''#!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.11"

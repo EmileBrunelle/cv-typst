@@ -9,7 +9,7 @@ from harness import ROOT
 
 SKILL = ROOT / "SKILL.md"
 LIMIT = 13000
-pytestmark = pytest.mark.skipif(not SKILL.is_file(), reason="no SKILL.md in this checkout")
+pytestmark = [pytest.mark.markdown, pytest.mark.skipif(not SKILL.is_file(), reason="no SKILL.md in this checkout")]
 
 STEPS_DIR = ROOT / "references" / "steps"
 CLEAN_END = re.compile(r"[.!?:;)\]`|*\"”»>]$")

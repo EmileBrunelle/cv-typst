@@ -1,9 +1,12 @@
 """--init prints the lib.typ functions the CV calls, with their parameters, so lib.typ is never opened."""
 import re
 
+import pytest
 from _paths import ROOT
 from _pick_design_cli import init
 from vitae.design.libapi import signatures
+
+pytestmark = pytest.mark.markdown
 
 TEMPLATES = ROOT / "templates"
 

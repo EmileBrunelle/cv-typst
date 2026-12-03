@@ -2,6 +2,12 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Versions are the `version:` in `SKILL.md`; hashes point to the release commit.
 
+## Unreleased
+
+- CI: a push that touches only Markdown runs only the new `docs` workflow (`pytest -m markdown`, about 1 billed minute instead of about 9); a `markdown` marker plus an AST guard test (`tests/unit/test_markdown_marker.py`) make sure every test that reads repo Markdown carries it; Markdown under `tests/` still runs the full CI.
+- Verify: the hidden-text gate rasterises with pypdfium2 in memory (RGBX, one page at a time) even on the poppler backend, and falls back to pdftoppm mid-document if pdfium fails; verdicts identical on every template and fixture and in `backend_equiv`. `verify.py` is about 20% faster (swiss-grid 2 pages: 1.6 s to 1.25 s) and the ink check uses less memory (resume-2page +25 to +17 MiB RSS; 12 pages +33 to +18 MiB). The doctor and WARN messages name the renderer chain. The 300-ppi proximity raster stays on poppler (pdfium flips the allowlisted hard-edge 1-px case).
+- Tests: the spawn/memory fixture measures each case once per process; pdftoppm spawn budgets lowered; memory bounds re-set on the visible per-page bitmap; a laziness guard (`tests/unit/test_hidden_raster_lazy.py`, live rasters counted by weakref, mutation-checked with `list(...)` in `hidden_word_stats` and in `render_hidden_pages`); a smaller input for the complexity test (mutation-checked).
+
 ## 0.17.0 - 2026-12-03
 
 - Doctrine: the drawn design family is a BASE, not a plan. Every CV gets a mandatory personalisation pass that departs heavily from the base, driven by the candidate (field, register, seniority, target readers, market), so the page cannot be traced to its public gallery family. Floor: the accent hue, the display face, the heading device, the header composition and the base's own recognisable mark all change; the rendered page 1 is looked at before the pass is done; with the user in the loop, 2–3 directions are shown as one page-1 montage, one is chosen, one pilot is signed off, then rolled out to every version. Unchanged: the objective gate, the base's gabarit (margins, body-size range, fill target), the three clone markers, the brand clause, one look across versions, the market's section order, font vetting (`steps/4-draft.md`, `steps/6-verify.md`, `design/core.md`, `design/draw-rules.md`).

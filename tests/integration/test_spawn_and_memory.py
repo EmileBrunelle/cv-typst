@@ -21,7 +21,7 @@ import shutil
 import sys
 import tracemalloc
 from collections import Counter
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -106,19 +106,31 @@ CASES = {
 }
 
 
+_RUNS: dict[str, Run] = {}
+_WARM: list[bool] = [False]
+
+
 @pytest.fixture(scope="module")
-def runs(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Run]:
-    """Each case on a fresh copy, after a warm-up run on another copy, so the memory peak does not include the lazy
-    imports of the first gate run in the process (which depend on what ran before) and no cache of a PDF is hit."""
+def runs(tmp_path_factory: pytest.TempPathFactory) -> Callable[[str], Run]:
+    """`runs(case)`: the case on a fresh copy, after one warm-up run on another copy per process, so the memory peak does
+    not include the lazy imports of the first gate run in the process (which depend on what ran before) and no cache of a
+    PDF is hit. A case is measured once per process and only when a test asks for it: under xdist a worker used to
+    measure all three cases (and the warm-up) for each of the tests it was given."""
     def copy(name: str) -> Path:
         d = tmp_path_factory.mktemp(name)
         shutil.copytree(ROOT / "templates", d / "templates", ignore=shutil.ignore_patterns("*.pdf", "*.png", "__pycache__"))
         return d
 
-    rel, pages, fill = CASES["resume-1page"]
-    _gate(copy("warmup"), rel, pages, fill)
-    return {name: (_gate_academic(copy(name), case[0]) if name == "academic" else _gate(copy(name), *case))
-            for name, case in CASES.items()}
+    def measure(name: str) -> Run:
+        if not _WARM[0]:
+            rel, pages, fill = CASES["resume-1page"]
+            _gate(copy("warmup"), rel, pages, fill)
+            _WARM[0] = True
+        if name not in _RUNS:
+            case = CASES[name]
+            _RUNS[name] = _gate_academic(copy(name), case[0]) if name == "academic" else _gate(copy(name), *case)
+        return _RUNS[name]
+    return measure
 
 
 # Budget per case: tool kind -> (target, current). Bound: target <= count <= current (the lower bound catches a gate
@@ -133,19 +145,22 @@ _COMMON = {
     "pdfdetach": (1, 1),
 }
 BUDGET = {
-    "resume-1page": {**_COMMON, "pdftoppm": (2, 2)},           # one 150-ppi render, one 300-ppi ink page
-    "resume-2page": {**_COMMON, "pdftoppm": (3, 3)},           # the ink page once per page
+    "resume-1page": {**_COMMON, "pdftoppm": (1, 1)},           # one 150-ppi render (the 300-ppi hidden-text page goes through pypdfium2)
+    "resume-2page": {**_COMMON, "pdftoppm": (2, 2)},           # the 150-ppi render, one per page (hidden-text pages go through pypdfium2)
     # verify_academic.run_gate: no lib/section queries (the TOML declares the structure); pdfinfo is read once (run_memo)
-    "academic": {**_COMMON, "typst eval": (0, 0), "pdfinfo": (1, 1), "pdftoppm": (1, 1)},
+    "academic": {**_COMMON, "typst eval": (0, 0), "pdfinfo": (1, 1), "pdftoppm": (0, 0)},
 }
 # Peak of Python-side allocations in KiB, measured on the gate after a warm-up (stable on Python 3.11 and 3.15, with or
-# without pikepdf): 1559 KiB 1 page, 1729 KiB 2 pages, 953 KiB academic (verify_academic.run_gate). Bound = 1.5 x measured.
-PEAK_KIB = {"resume-1page": 2340, "resume-2page": 2595, "academic": 1430}
+# without pikepdf): 8362 KiB 1 page, 8580 KiB 2 pages, 8400 KiB academic. The peak is the transient ctypes bitmap of one
+# rendered page (counted by tracemalloc), so it guards the per-page raster size (ppi, pixel format); it does NOT see the
+# Pillow images the iterator would hold if it kept every page (Pillow's buffers are outside tracemalloc): laziness is
+# only by measuring RSS, not here. Bound = 1.5 x measured.
+PEAK_KIB = {"resume-1page": 12540, "resume-2page": 12870, "academic": 12600}
 
 
 @pytest.mark.parametrize("case", CASES)
-def test_spawn_count_per_tool(case: str, runs: dict[str, Run]) -> None:
-    got = runs[case].spawns
+def test_spawn_count_per_tool(case: str, runs: Callable[[str], Run]) -> None:
+    got = runs(case).spawns
     budget = BUDGET[case]
     probes = {k: v for k, v in got.items() if k in ("typst --version", "typst fonts")}
     counted = {k: v for k, v in got.items() if k not in probes}
@@ -157,8 +172,8 @@ def test_spawn_count_per_tool(case: str, runs: dict[str, Run]) -> None:
 
 
 @pytest.mark.parametrize("case", CASES)
-def test_python_memory_peak_is_bounded(case: str, runs: dict[str, Run]) -> None:
-    assert runs[case].peak_kib <= PEAK_KIB[case], f"{case}: peak {runs[case].peak_kib} KiB over {PEAK_KIB[case]} KiB"
+def test_python_memory_peak_is_bounded(case: str, runs: Callable[[str], Run]) -> None:
+    assert runs(case).peak_kib <= PEAK_KIB[case], f"{case}: peak {runs(case).peak_kib} KiB over {PEAK_KIB[case]} KiB"
 
 
 def _bullet_peak_kib(entries: int) -> float:

@@ -12,7 +12,7 @@ import tempfile
 import unicodedata
 import warnings
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from functools import partial
 
@@ -31,7 +31,7 @@ from vitae.verify.pdf import (
     pdf_unreadable,
     pdfinfo_output,
     pdfium_doc,
-    render_pages_png,
+    render_hidden_pages,
 )
 
 # Date and number patterns of check_facts_coverage, matched on folded text (`_fold`, `_fold1`).
@@ -298,11 +298,13 @@ def _contrast_in_box(crop: Image.Image) -> float:
     return max(1.0, contrast_from_lum(min(values), lb), contrast_from_lum(max(values), lb))
 
 
-def _page_raster(pngs: list[str] | None, pno: int) -> Image.Image | None:
-    """The RGB raster of page `pno` (1-based), or None when no raster was given for it."""
-    if pngs and pno - 1 < len(pngs):
-        return Image.open(pngs[pno - 1]).convert("RGB")
-    return None
+def _as_raster(src: str | Image.Image | None) -> Image.Image | None:
+    """The RGB raster from a PNG path or an in-memory image, None when there is none."""
+    if src is None:
+        return None
+    if isinstance(src, str):
+        return Image.open(src).convert("RGB")
+    return src if src.mode == "RGB" else src.convert("RGB")
 
 
 def _word_pixels(box: tuple[float, float, float, float], im: Image.Image) -> tuple[int, int, int, int]:
@@ -315,7 +317,7 @@ def _word_pixels(box: tuple[float, float, float, float], im: Image.Image) -> tup
 
 
 def hidden_word_stats(pdf: str, pages: list[tuple[float, float, list[WordBox]]] | None = None,
-                      pngs: list[str] | None = None) -> list[HiddenStat]:
+                      pngs: Iterable[str | Image.Image | None] | None = None) -> list[HiddenStat]:
     """[(page_no, word, (x0, y0, x1, y1), height_pt, contrast | None, off_page)] for
     every extracted word that carries a letter or digit.
 
@@ -326,8 +328,11 @@ def hidden_word_stats(pdf: str, pages: list[tuple[float, float, list[WordBox]]] 
     raster is available."""
     pages = bbox_pages(pdf) if pages is None else pages
     out: list[HiddenStat] = []
+    rasters = iter(pngs) if pngs is not None else None   # pulled one page at a time: only one raster is live
+    im: Image.Image | None = None
     for pno, (pw, ph, items) in enumerate(pages or [], 1):
-        im = _page_raster(pngs, pno)
+        im = None   # the previous page's raster is released before the next one is rendered
+        im = _as_raster(next(rasters, None)) if rasters is not None else None
         for box, word in items:
             if not re.search(r"[^\W_]", word):
                 continue   # separators, bullets, rule glyphs: visible or meaningless either way
@@ -625,10 +630,10 @@ def check_hidden_text(pdf: str, detail: list[HiddenStat] | None = None) -> list[
         return [(Level.WARN, f"hidden-text gate skipped: {boxes_unavailable(pdf)}")]
     msgs: list[Finding] = []
     with tempfile.TemporaryDirectory() as tmp:
-        pngs = render_pages_png(pdf, tmp)
-        if not pngs:
-            msgs.append((Level.WARN, "hidden-text ink check skipped: pdftoppm not found (install poppler-utils); "
-                                 "size and off-page checks still ran"))
+        pngs = render_hidden_pages(pdf, tmp)
+        if pngs is None:
+            msgs.append((Level.WARN, "hidden-text ink check skipped: no rasterizer (pip install pypdfium2, or install "
+                                 "poppler-utils for pdftoppm); size and off-page checks still ran"))
         stats = hidden_word_stats(pdf, pages=pages, pngs=pngs)
     if detail is not None:
         detail.extend(stats)
