@@ -5,7 +5,7 @@ import sys
 import pytest
 from _paths import ROOT
 
-SCRIPTS = ["verify.py", "verify_academic.py", "verify_letter.py"]
+SCRIPTS = ["verify.py", "verify_academic.py", "verify_letter.py", "verify_guide.py"]
 
 
 def run(script, *args):

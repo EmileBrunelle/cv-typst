@@ -152,6 +152,9 @@ def test_check_placeholders_work_grows_linearly_with_the_bracketed_spans(monkeyp
 
 def test_check_placeholders_squashes_each_span_once_not_once_per_placeholder(monkeypatch: pytest.MonkeyPatch) -> None:
     spans = 500
+    # warm `_matcher`'s lru_cache first: its cold calls `_squash` once per known placeholder, which would count in the
+    # first measurement only (the test passed after other tests had warmed the cache, failed when it ran first)
+    _gate_work(monkeypatch, placeholders.check_placeholders, 0)
     _, calls, chars = _gate_work(monkeypatch, placeholders.check_placeholders, spans)
     # control: the old gate squashed every span once per placeholder found (~65 each): linear too, a dozen times the work
     _, old_calls, old_chars = _gate_work(monkeypatch, check_placeholders_squashing, spans)

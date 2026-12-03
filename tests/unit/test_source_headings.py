@@ -1,7 +1,7 @@
-"""verify.source: _norm_heading (heading normalisation) and check_no_split work on headings in any script."""
+"""verify.source: norm_heading (heading normalisation) and check_no_split work on headings in any script."""
 import pytest
 from vitae.core.base import Mark
-from vitae.verify.source import _norm_heading, boundary_headings, check_native_headings, check_no_split
+from vitae.verify.source import boundary_headings, check_native_headings, check_no_split, norm_heading
 
 HEADINGS = {"cyrillic": "Досвід роботи", "greek": "Επαγγελματική εμπειρία", "cjk": "工作经历", "devanagari": "कार्य अनुभव",
             "thai": "ประสบการณ์ทำงาน", "arabic": "الخبرة المهنية", "german": "Berufserfahrung"}
@@ -9,17 +9,17 @@ HEADINGS = {"cyrillic": "Досвід роботи", "greek": "Επαγγελμ�
 
 @pytest.mark.parametrize("heading", HEADINGS.values(), ids=HEADINGS.keys())
 def test_norm_heading_keeps_letters_of_every_script(heading):
-    assert _norm_heading(heading) != ""
+    assert norm_heading(heading) != ""
 
 
 @pytest.mark.parametrize("heading", ["", "&", " - ", "!!!"], ids=["empty", "ampersand", "dash", "exclamations"])
 def test_norm_heading_of_no_letters_is_empty(heading):
     """Control for the test above: the check can return an empty key."""
-    assert _norm_heading(heading) == ""
+    assert norm_heading(heading) == ""
 
 
 def test_norm_heading_latin_case_and_accents_fold():
-    assert _norm_heading("EXPÉRIENCE") == _norm_heading("Expérience") == _norm_heading("EXPERIENCE") == "experience"
+    assert norm_heading("EXPÉRIENCE") == norm_heading("Expérience") == norm_heading("EXPERIENCE") == "experience"
 
 
 @pytest.mark.parametrize("heading, expected", [
@@ -28,19 +28,19 @@ def test_norm_heading_latin_case_and_accents_fold():
     ("A/B", "a b"),                     # a separator becomes a space
 ], ids=["trailing-punctuation", "whitespace", "slash"])
 def test_norm_heading_lowercases_and_collapses_separators(heading, expected):
-    assert _norm_heading(heading) == expected
+    assert norm_heading(heading) == expected
 
 
 def test_norm_heading_drops_punctuation():
-    assert _norm_heading("Ausbildung & Studium") == "ausbildung studium"
+    assert norm_heading("Ausbildung & Studium") == "ausbildung studium"
 
 
 def test_norm_heading_case_folds_cyrillic():
-    assert _norm_heading("Досвід роботи") == _norm_heading("ДОСВІД РОБОТИ")
+    assert norm_heading("Досвід роботи") == norm_heading("ДОСВІД РОБОТИ")
 
 
 def test_norm_heading_keeps_greek_accents_in_the_exact_key():
-    assert _norm_heading("Επαγγελματική εμπειρία") != _norm_heading("ΕΠΑΓΓΕΛΜΑΤΙΚΗ ΕΜΠΕΙΡΙΑ")
+    assert norm_heading("Επαγγελματική εμπειρία") != norm_heading("ΕΠΑΓΓΕΛΜΑΤΙΚΗ ΕΜΠΕΙΡΙΑ")
 
 
 def is_fail(src: str, page2: str) -> bool:

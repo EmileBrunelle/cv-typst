@@ -34,8 +34,8 @@ def test_requirement_is_read_from_the_running_script_header(monkeypatch):
     assert env._pip("pikepdf").startswith('pip install "pikepdf>=10.8.0; sys_platform')
 
 
-def test_the_three_verify_facades_declare_the_same_dependencies():
-    deps = {n: env.script_requirements(n) for n in ("verify.py", "verify_letter.py", "verify_academic.py")}
+def test_the_verify_facades_declare_the_same_dependencies():
+    deps = {n: env.script_requirements(n) for n in ("verify.py", "verify_letter.py", "verify_academic.py", "verify_guide.py")}
     assert deps["verify.py"] and len(set(deps.values())) == 1
 
 

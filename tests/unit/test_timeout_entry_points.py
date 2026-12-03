@@ -14,6 +14,7 @@ import pytest
 from vitae.core import env, proc
 from vitae.design import cli as design_cli
 from vitae.verify import cli as verify_cli
+from vitae.verify import guide as guide_cli
 from vitae.verify import letter as letter_cli
 from vitae.verify import pdf
 from vitae.verify.academic import cli as academic_cli
@@ -53,6 +54,7 @@ ROWS = {
     "verify --doctor": (verify_cli.run_cli, lambda f: ["verify.py", "--doctor"]),
     "verify_academic": (academic_cli.run, lambda f: ["verify_academic.py", f["ac"], f["data"]]),
     "verify_letter": (letter_cli.main, lambda f: ["verify_letter.py", f["typ"], "Acme", "Engineer"]),
+    "verify_guide": (guide_cli.main, lambda f: ["verify_guide.py", f["typ"]]),
 }
 
 

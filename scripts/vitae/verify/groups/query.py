@@ -65,8 +65,14 @@ def _is_mark(v: object) -> TypeIs[Mark]:
 HEADING_SELECTOR = "heading"
 _PLAIN = ('let plain(c) = if type(c) == str { c } else if c == [ ] { " " } else if c.func() == linebreak '
           '{ " " } else if c.func() == smartquote { " " } else if c.has("text") { c.text } else if c.has("body") '
-          '{ plain(c.body) } else if c.has("children") { c.children.map(plain).join("") } else { "" }')
+          '{ plain(c.body) } else if c.has("children") { c.children.map(plain).join("") } else { "" }\n'
+          # a numbering's shown text: a string, or content made of text and spaces only; anything else (a box, emph...) is none
+          'let pn(c) = if type(c) == str { c } else if type(c) == int { str(c) } else if type(c) != content { none } '
+          'else if c == [ ] { " " } else if c.has("text") { c.text } else if c.has("children") '
+          '{ let parts = c.children.map(pn); if parts.contains(none) { none } else { parts.fold("", (a, b) => a + b) } } else { none }')
 _HEADING_RECORD = ('(kind: "heading", text: plain(it.body), level: it.level, '
+                   'numbered: it.numbering != none, '
+                   'num: if it.numbering != none { pn(numbering(it.numbering, ..counter(heading).at(it.location()))) } else { none }, '
                    'page: it.location().position().page, '
                    'y: it.location().position().y.pt())')
 

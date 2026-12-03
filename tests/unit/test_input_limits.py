@@ -12,7 +12,7 @@ import pytest
 from vitae import fill
 from vitae.core import limits
 from vitae.verify import cli as verify_cli
-from vitae.verify import letter
+from vitae.verify import guide, letter
 from vitae.verify.academic import cli as academic_cli
 
 
@@ -219,6 +219,15 @@ def test_letter_rejects_oversize_typ(monkeypatch: pytest.MonkeyPatch, capsys: py
     monkeypatch.setattr(sys, "argv", ["verify_letter.py", typ, "Acme", "Engineer"])
     with pytest.raises(SystemExit) as e:
         letter.main()
+    assert e.value.code == 2 and typ in capsys.readouterr().err
+
+
+def test_guide_rejects_oversize_typ(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+                                    tmp_path: Path) -> None:
+    typ = _sparse(tmp_path, "guide.typ", limits.MAX_TYP_BYTES + 1)
+    monkeypatch.setattr(sys, "argv", ["verify_guide.py", typ])
+    with pytest.raises(SystemExit) as e:
+        guide.main()
     assert e.value.code == 2 and typ in capsys.readouterr().err
 
 

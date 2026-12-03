@@ -39,6 +39,8 @@ class _MarkExtras(TypedDict, total=False):
     dates: ReadOnly[str]          # ... and then its date text
     summary: ReadOnly[bool]       # section titles declared `summary: true`: the summary / profile section
     level: ReadOnly[int]          # native headings (kind "heading"): the `= ` depth
+    num: ReadOnly[str | None]     # ... and its displayed numbering (Typst's own `numbering`), None when unnumbered or not plain text
+    numbered: ReadOnly[bool]      # ... whether it has a numbering at all (num None with numbered True: not measurable)
 
 
 class Mark(_MarkExtras):

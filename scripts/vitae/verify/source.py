@@ -28,7 +28,7 @@ SECTION_CALL_RE = re.compile(r'#section\(\s*"([^"]*)"')
 PAGINATION_RE = re.compile(r"\b\d+\s*/\s*\d+\b|\bpage\s+\d+\b", re.IGNORECASE)
 
 
-def _norm_heading(s: str) -> str:
+def norm_heading(s: str) -> str:
     """Compare headings on letters and digits only: the extraction upper-cases
     them, and a family's device may add or drop punctuation around one. Any
     script: case-folded, accents dropped from Latin letters only, everything
@@ -43,7 +43,7 @@ def _heading_words(s: str) -> frozenset[str]:
     reshape Arabic, return right-to-left words in another order, or upper-case Greek without its
     accents (ΕΜΠΕΙΡΙΑ for εμπειρία); none of that is a section split, so a heading that matches on this
     key is accepted. Latin headings: empty (exact only)."""
-    h = _norm_heading(s)
+    h = norm_heading(s)
     if all(is_latin(c) for c in h if c.isalpha()):
         return frozenset()
     bare = "".join(c for c in unicodedata.normalize("NFKD", h)
@@ -59,7 +59,7 @@ def _running(native: Sequence[Mark]) -> list[Mark]:
     on more than one page at the same y (within RUNNING_TOL_PT). A repeated title at different heights is a real
     section; a record without a y or a page cannot be told, so it is kept."""
     def same(a: Mark, b: Mark) -> bool:
-        return (a.get("level", 1) == b.get("level", 1) and _norm_heading(a["text"]) == _norm_heading(b["text"])
+        return (a.get("level", 1) == b.get("level", 1) and norm_heading(a["text"]) == norm_heading(b["text"])
                 and "page" in a and "page" in b and a["page"] != b["page"] and "y" in a and "y" in b
                 and abs(a["y"] - b["y"]) <= RUNNING_TOL_PT)
     return [h for h in native if not any(same(h, o) for o in native)]
@@ -144,7 +144,7 @@ def check_no_split(source: str, pages: list[str], *, secs: Sequence[Mark] | None
     ENTRY there, and its heading list comes from the declared JSON spec).
     """
     titles = section_titles(source, secs, native)
-    headings = {_norm_heading(t) for t in titles}
+    headings = {norm_heading(t) for t in titles}
     headings.discard("")
     loose = [hw for hw in (_heading_words(t) for t in titles) if hw]
     if not headings:
@@ -164,7 +164,7 @@ def check_no_split(source: str, pages: list[str], *, secs: Sequence[Mark] | None
                 lines = lines[j + 1:]
                 break
         first = lines[0] if lines else ""
-        f = _norm_heading(first)
+        f = norm_heading(first)
         # A long heading can wrap, so the opening line may be a PREFIX of one.
         # Loose in the only direction that is safe: the line still has to sit
         # at the very top of the page to be considered at all.

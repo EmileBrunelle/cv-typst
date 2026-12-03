@@ -79,6 +79,7 @@ Each step below is a skeleton; its body lives in the linked file. Read that file
 - `verify.py cv.typ PAGES [FILL_MIN FILL_MAX] [--facts facts.md] [--json]`: the gate. `--doctor` diagnoses the toolchain, `--tune` bisects spacing to a fill target, `--all DIR` re-gates every deliverable in a folder.
 - `verify_academic.py cv.typ data.toml`: the academic-CV gate.
 - `verify_letter.py letter.typ EMPLOYER "EXACT JOB TITLE"`: the cover-letter gate.
+- `verify_guide.py guide.typ`: the companion-guide gate (no heading alone at the bottom of a page).
 - `pick_design.py --lang <iso> [--region <cc>] [--init FOLDER]`: draws the design family and parameters, and initialises the folder.
 - `measure_fill.py page*.png`: page ink extent and gaps, to check fill by measurement.
 

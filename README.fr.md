@@ -123,7 +123,7 @@ templates/                    # points de départ Typst
 scripts/                      # Python ; le code est le paquet vitae/, les fichiers ci-dessous sont de minces points d'entrée
   pick_design.py              #   tirage déterministe du design (famille, polices, libellés, puces) ; --emit-typ imprime le préambule
   verify.py                   #   gate + doctor + --tune
-  verify_academic.py, verify_letter.py  #   points d'entrée des gates académique et lettre
+  verify_academic.py, verify_letter.py, verify_guide.py  #   points d'entrée des gates académique, lettre et guide
   vitae/                      #   le paquet : core/, design/, verify/ (gates), fill, icons, palette ; dépendances déclarées en ligne (PEP 723)
   measure_fill.py              #   mesure de couverture d'encre
   gen_palette.py              #   palettes validées en contraste

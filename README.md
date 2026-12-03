@@ -123,7 +123,7 @@ templates/                    # Typst starting points
 scripts/                      # Python; the code is the package vitae/, the files below are thin entry points
   pick_design.py              #   deterministic design draw (family, fonts, labels, markers); --emit-typ prints the preamble
   verify.py                   #   gate + doctor + --tune
-  verify_academic.py, verify_letter.py  #   entry points of the academic and letter gates
+  verify_academic.py, verify_letter.py, verify_guide.py  #   entry points of the academic, letter and guide gates
   vitae/                      #   the package: core/, design/, verify/ (gates), fill, icons, palette; dependencies declared inline (PEP 723)
   measure_fill.py              #   ink-coverage measurement
   gen_palette.py              #   contrast-validated palettes
