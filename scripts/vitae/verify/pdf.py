@@ -344,25 +344,39 @@ def extract_text(pdf: str, backend: PdfBackend) -> str:
     return "\n".join(page.extract_text() or "" for page in reader.pages)
 
 
-def family_from_path(path: str) -> str | None:
-    """The family this CV is built from, for the DEVICELESS exemption and the drawn fill target (drawn_fill).
-
-    Read from the `// FAMILY: <name>` banner every template carries on line 1,
-    NOT from the directory. A delivered CV is a copy of the template living in
-    the user's own folder (SKILL.md: "delivered copies are retailoring"), so a
-    path-only rule exempts the template and fails the very file the skill
-    ships — measured: a copy of `humanist-quiet` outside the tree FAILed the
-    quorum while the family is legitimately device-less. The banner travels
-    with the copy; the path does not. Directory name is the fallback, for a
-    file whose banner was edited away."""
+def banner_from_path(path: str) -> str | None:
+    """The `<name>` of the `// FAMILY: <name>` banner in the first three lines of `path` (line 1 may be the
+    `// vitae:` header), None when there is none or the file cannot be read. A bespoke design carries `bespoke`."""
     try:
         with open(path, encoding="utf-8") as fh:
-            head = "".join(fh.readline() for _ in range(3))   # line 1 may be the `// vitae:` header
-        m = re.search(r"^\s*//\s*FAMILY:\s*([\w-]+)", head, re.MULTILINE)
-        if m:
-            return m.group(1)
-    except OSError:
-        pass
+            head = "".join(fh.readline() for _ in range(3))
+    except (OSError, UnicodeDecodeError):
+        return None
+    m = re.search(r"^\s*//\s*FAMILY:\s*([\w-]+)", head, re.MULTILINE)
+    return m.group(1) if m else None
+
+
+_FAMILIES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir, os.pardir,
+                             "templates", "families")
+
+
+def in_family_tree(path: str) -> bool:
+    """True when the real path of `path` (symlinks resolved) lies under THIS skill's `templates/families/`: the
+    gallery's own pages, never a delivered CV (a copy elsewhere, even in a folder named alike, is not)."""
+    return os.path.realpath(path).startswith(os.path.realpath(_FAMILIES_DIR) + os.sep)
+
+
+def family_from_path(path: str) -> str | None:
+    """The family this CV is built from, for the drawn fill target (drawn_fill) and the family's shipped rhythm.
+
+    Read from the `// FAMILY: <name>` banner every template carries on line 1,
+    NOT from the directory: a delivered CV is a copy of the template living in
+    the user's own folder (SKILL.md: "delivered copies are retailoring"), and
+    the banner travels with the copy; the path does not. Directory name is the
+    fallback, for a file whose banner was edited away."""
+    banner = banner_from_path(path)
+    if banner:
+        return banner
     parts = os.path.normpath(path).split(os.sep)
     if "families" in parts:
         i = parts.index("families")

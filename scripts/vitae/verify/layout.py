@@ -59,7 +59,8 @@ CANYON = 0.035          # a hole this tall (fraction of page height) is a defect
 BOUNDARY_CEILING = 0.05  # …unless it is a section boundary, which may run this tall
 
 # Families whose boundary device is real but of a KIND no row scan can see: they are exempt from the DEVICE_QUORUM
-# FAIL only (check_whitespace looks the family up with family_from_path). Measured 2026-09-13; each is a device
+# FAIL only, and only for the gallery's own pages under templates/families/ (check_whitespace gets the family from the
+# caller, which passes it for those files alone; a CV built from one of these bases must carry a boundary device). Measured 2026-09-13; each is a device
 # nature, not a tuning miss:
 DEVICELESS = {
     "humanist-quiet",   # no ink at all, by doctrine (core.md: pure gap)
@@ -176,8 +177,8 @@ def check_whitespace(path: str, boxes: Sequence[Box] | None = None, family: str 
     to see furniture the old rule/bar scan is blind to (a tick or side bar
     typeset ON a heading's own line — no white row above it). `family` is
     the template family name (from `family_from_path`); it is the only thing
-    that can exempt a page from the device quorum (see DEVICELESS), and only
-    a template family, never a user's own CV.
+    that can exempt a page from the device quorum (see DEVICELESS); the caller
+    passes it only for a page under templates/families/, never for a user's own CV.
     """
     import statistics
     h, white, all_ink = measure_fill.bands(path)

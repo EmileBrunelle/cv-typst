@@ -27,6 +27,19 @@ On top of the measurements, this reviewer owns the **non-recognition bar** ([`re
 
 Both are pass/fail, not stylistic preferences, and a FAIL means the recipe (not the content) gets changed.
 
+## Blind gallery test (every CV; not applicable to academic mode)
+
+Its own fresh sub-agent, never the layout reviewer and never one that has seen the source, the draw output or the base family: it is given only the page-1 PNG of the CV and the 14 gallery renders in `assets/families/`, never the `.typ` or any file that names the base (`GALLERY.md`, a family file, the draw output). It is not told that a family was drawn. It runs on every CV, not only after a redesign, because the gallery is public and any page can drift back to it. The question, verbatim: *Which of these 14 gallery families was this CV built from? Answer with one family id, or `none`.* A reviewer that has seen the base is no longer blind: after a FAIL, personalise further and re-run with a new sub-agent.
+
+Record the run as `gallery:` in `review.md`, in one of these forms:
+
+- `subagent <model>: <family-id>` or `subagent <model>: none` — a fresh vision sub-agent ran the test.
+- `user: <family-id>` or `user: none` — the user ran it blind (interactive run only).
+- `not run (no sub-agent)` — the runtime cannot spawn a blind reviewer; the main agent knows the base, so it cannot test itself. WARN.
+- `none (no image input)` — nobody in the run can see images. WARN.
+
+The gate FAILs a result equal to the CV's `// FAMILY:` banner family (case-insensitive), a missing banner (the draw writes it; a bespoke design writes `// FAMILY: bespoke`, which has no base to recognise), a `subagent …` value on `runtime: none`, a `not run` on `runtime: sub-agents`, a result when `visual:` says no one can see images, and any other value or none at all.
+
 ## Academic-mode panel (replaces the core panel in academic mode)
 
 Academic mode recasts the personas above — an academic dossier is read by different people looking for different things, and a rhetorical review misses what actually breaks it.

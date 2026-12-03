@@ -125,7 +125,7 @@ def test_review_record_required(check: Check, py: str, scratch: Path) -> None:
     assert r.output.rstrip("\n").splitlines()[-1][:4] == "FAIL", f"last line is not FAIL\n{r.tail(3)}"
     assert not grep(r.output, r"^PASS "), "PASS printed without a record"
     review = d / "review.md"
-    review.write_text("runtime: sub-agents\ncv: _drawn_rr.typ\npersonas: recruiter, hiring manager, ATS\nlayout: subagent haiku\nvisual: subagent haiku\n"
+    review.write_text("runtime: sub-agents\ncv: _drawn_rr.typ\npersonas: recruiter, hiring manager, ATS\nlayout: subagent haiku\nvisual: subagent haiku\ngallery: subagent haiku: none\n"
                       "## Findings\n- ATS: sample finding -> applied\n")
     try:
         r = check("review-record-required/valid", verify)

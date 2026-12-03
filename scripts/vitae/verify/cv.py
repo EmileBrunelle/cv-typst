@@ -39,12 +39,19 @@ from vitae.verify.pdf import (
     ensure_icons,
     extract_text,
     family_from_path,
+    in_family_tree,
     render_pngs,
     run_memo,
     word_boxes,
 )
 from vitae.verify.registry import note_extraction, run_gates
-from vitae.verify.review_record import asked_report_lines, check_review_record, layout_report_line, visual_report_line
+from vitae.verify.review_record import (
+    asked_report_lines,
+    check_review_record,
+    gallery_report_line,
+    layout_report_line,
+    visual_report_line,
+)
 from vitae.verify.source import drawn_fill, fill_args_ok
 from vitae.verify.typst import doc_body_size, doc_par_list
 
@@ -543,7 +550,7 @@ def _check_cv(typ: str, target: PageTarget, *, facts: str | None = None, allow_p
             for msg in check_text_clip(path, pages_text[i] if pages_text and i < len(pages_text) else None):
                 print("FAIL  " + msg)
                 fail = 1
-            for is_fail, msg in check_whitespace(path, boxes=boxes, family=family,
+            for is_fail, msg in check_whitespace(path, boxes=boxes, family=family if in_family_tree(typ) else None,
                                                  degraded=boxes is None):
                 print(f"{'FAIL' if is_fail else 'OK  '}  {msg}")
                 fail = fail or int(is_fail)
@@ -625,7 +632,7 @@ def _check_cv(typ: str, target: PageTarget, *, facts: str | None = None, allow_p
         if layout:
             print(layout)
         if record:
-            for extra in (visual_report_line(typ), *asked_report_lines(typ)):   # step-6 and open-question lines, same rule
+            for extra in (visual_report_line(typ), gallery_report_line(typ), *asked_report_lines(typ)):   # step-6, gallery and open-question lines, same rule
                 if extra:
                     print(extra)
         if lead_warn:        # repeated after PASS so a green run does not bury them

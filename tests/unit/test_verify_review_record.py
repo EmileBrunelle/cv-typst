@@ -10,10 +10,11 @@ from pathlib import Path
 import pytest
 from vitae.core.env import PdfCheck
 from vitae.core.level import Level
-from vitae.verify import cv
+from vitae.verify import cv, pdf
 from vitae.verify.review_record import (
     asked_report_lines,
     check_review_record,
+    gallery_report_line,
     layout_report_line,
     read_asked,
     visual_report_line,
@@ -60,6 +61,7 @@ cv: cv.typ
 personas: recruiter, hiring manager, ATS, nurse-recruiter segment
 layout: subagent haiku
 visual: subagent haiku
+gallery: user: none
 ## Findings
 - recruiter: the summary buries the title → applied
 - ATS: keyword Kubernetes only in skills → rejected: the facts show no cluster work
@@ -68,7 +70,7 @@ visual: subagent haiku
 
 def _cv(tmp_path):
     typ = tmp_path / "cv.typ"
-    typ.write_text(LOREM_CV, encoding="utf-8")
+    typ.write_text("// FAMILY: bespoke\n" + LOREM_CV, encoding="utf-8")
     os.utime(typ, (1_000, 1_000))
     return typ
 
@@ -203,7 +205,7 @@ def test_ats_must_be_a_word_not_a_substring(tmp_path):
     assert any("ATS" in m for m in _fails(_check(tmp_path, text)))
 
 
-COMPACT = "runtime: none\ncv: cv.typ\npersonas: ATS, hiring manager\nlayout: not run (no redesign)\nvisual: self\n## Findings\n"
+COMPACT = "runtime: none\ncv: cv.typ\npersonas: ATS, hiring manager\nlayout: not run (no redesign)\nvisual: self\ngallery: user: none\n## Findings\n"
 
 
 def test_compact_runtime_needs_only_ats_and_hiring_manager(tmp_path):
@@ -263,7 +265,7 @@ def test_sub_agents_accept_a_real_layout_review(tmp_path, layout):
 @pytest.mark.parametrize("layout", ["none (no image input)", "None (No Image Input)"])
 def test_sub_agents_accept_none_with_a_self_declared_warn(tmp_path, layout):
     """Mutation: a FAIL here is the dead end (a sub-agent runtime where no one sees images); no WARN hides the declaration."""
-    out = _check(tmp_path, GOOD.replace("subagent haiku", layout))
+    out = _check(tmp_path, GOOD.replace("subagent haiku", layout).replace("gallery: user: none", "gallery: none (no image input)"))
     assert not _fails(out)
     (msg,) = [m for lvl, m in out if lvl == Level.WARN and "layout:" in m]
     assert msg == ("review record: `layout: none (no image input)` on a sub-agent runtime is self-declared: no one in the run "
@@ -443,16 +445,16 @@ def test_cv_basenames_may_be_separated_by_a_bare_comma(tmp_path):
 
 @pytest.mark.parametrize("heading", ["## Findings", "  ## Findings"])
 def test_header_fields_are_read_only_above_the_findings_heading(tmp_path, heading):
-    text = GOOD.replace("layout: subagent haiku\nvisual: subagent haiku\n## Findings\n",
-                     f"visual: subagent haiku\n{heading}\nlayout: subagent haiku\n")
+    text = GOOD.replace("layout: subagent haiku\nvisual: subagent haiku\ngallery: user: none\n## Findings\n",
+                     f"visual: subagent haiku\ngallery: user: none\n{heading}\nlayout: subagent haiku\n")
     (msg,) = _fails(_check(tmp_path, text))
     assert "`layout:`" in msg and "(got 'nothing')" in msg
 
 
 def test_every_failing_check_is_reported_together(tmp_path):
-    text = "runtime: none\npersonas: recruiter\n"        # no cv, no layout, no visual, no Findings, wrong personas
+    text = "runtime: none\npersonas: recruiter\n"        # no cv, no layout, no visual, no gallery, no Findings, wrong personas
     out = _check(tmp_path, text)
-    assert len(_fails(out)) == 5 and len(out) == 5
+    assert len(_fails(out)) == 6 and len(out) == 6
 
 
 # ------------------------------------------------------------------ markdown tolerance
@@ -906,12 +908,13 @@ def test_visual_is_required_and_validated_like_layout(tmp_path):
 
 @pytest.mark.parametrize("visual", ["self", "user", "none (no image input)", "subagent inherit", "Self"])
 def test_visual_accepts_every_documented_route(tmp_path, visual):
-    out = _check(tmp_path, GOOD.replace("visual: subagent haiku", f"visual: {visual}"))
+    gallery = "none (no image input)" if visual.startswith("none") else "user: none"
+    out = _check(tmp_path, GOOD.replace("visual: subagent haiku", f"visual: {visual}").replace("user: none", gallery))
     _passes(out)
 
 
 def test_visual_is_read_only_above_the_findings_heading(tmp_path):
-    text = GOOD.replace("visual: subagent haiku\n## Findings\n", "## Findings\nvisual: subagent haiku\n")
+    text = GOOD.replace("visual: subagent haiku\ngallery: user: none\n## Findings\n", "gallery: user: none\n## Findings\nvisual: subagent haiku\n")
     assert any("`visual:`" in m for m in _fails(_check(tmp_path, text)))
 
 
@@ -997,7 +1000,7 @@ def test_gate_prints_visual_and_open_question_lines_after_the_layout_line(gate, 
     rc, _ = gate(typ, "60", "100")
     lines = _lines(capsys)
     at = lines.index(LAYOUT_LINE)
-    assert rc == 0 and lines[at + 1:at + 4] == [VISUAL_LINE, "Open question: B.Sc. — Did you graduate in May?",
+    assert rc == 0 and lines[at + 1:at + 5] == [VISUAL_LINE, "Gallery test: user: none", "Open question: B.Sc. — Did you graduate in May?",
                                                 "Open question: Analyst — Still employed there?"]
 
 
@@ -1005,3 +1008,188 @@ def test_gate_prints_no_visual_or_question_line_without_a_valid_record(gate, tmp
     rc, _ = gate(_cv(tmp_path), "60", "100")
     out = capsys.readouterr().out
     assert rc == 1 and not any(ln.startswith(("Visual pass:", "Open question:")) for ln in out.splitlines())
+
+
+# ------------------------------------------------------------------ gallery: (blind test, CV mode only)
+BASE = "humanist-quiet"
+OTHER = "avant-poster"
+DEFAULT = "gallery: user: none"
+
+
+def _banner_cv(tmp_path, banner: str | None = "humanist-quiet"):
+    typ = tmp_path / "cv.typ"
+    typ.write_text((f"// FAMILY: {banner}\n" if banner else "") + LOREM_CV, encoding="utf-8")
+    os.utime(typ, (1_000, 1_000))
+    return typ
+
+
+def _gallery(tmp_path, value, banner: str | None = BASE, panel="industry", text=GOOD):
+    _record(tmp_path, text.replace(DEFAULT, "gallery: " + value) if value is not None
+            else text.replace(DEFAULT + "\n", ""))
+    return check_review_record(str(_banner_cv(tmp_path, banner)), (), panel)
+
+
+def test_gallery_missing_fails_naming_the_accepted_forms(tmp_path):
+    (msg,) = _fails(_gallery(tmp_path, None))
+    assert "`gallery:`" in msg and "(got 'nothing')" in msg
+    for form in ("subagent <model>: <family-id>", "user: none", "not run (no sub-agent)", "none (no image input)"):
+        assert form in msg
+    assert OTHER in msg
+
+
+@pytest.mark.parametrize("bad", ["not-a-family", "none", OTHER, "none (skipped)", "later", f"user {OTHER}", f"user: {OTHER} extra",
+                                 "subagent haiku", "subagent: none", f"subagent haiku {OTHER}", "subagent haiku: nope", "user: nope",
+                                 "not run", "not run (no image input)"])
+def test_gallery_unknown_value_fails(tmp_path, bad):
+    (msg,) = _fails(_gallery(tmp_path, bad))
+    assert "`gallery:`" in msg and f"(got {bad!r})" in msg
+
+
+@pytest.mark.parametrize("value", [f"subagent haiku: {OTHER}", "subagent opus-5: none", f"user: {OTHER}", "user: none",
+                                   f"Subagent Haiku: {OTHER.upper()}", "USER: NONE"])
+def test_gallery_result_forms_pass_without_warning(tmp_path, value):
+    out = _gallery(tmp_path, value)
+    _passes(out)
+    assert _warns(out) == []
+
+
+@pytest.mark.parametrize("value", [f"subagent haiku: {BASE}", f"user: {BASE}", f"subagent haiku: {BASE.upper()}", f"user: {BASE.title()}"])
+def test_gallery_recognising_the_base_family_fails_case_insensitively(tmp_path, value):
+    (msg,) = _fails(_gallery(tmp_path, value))
+    assert msg == (f"review record: blind gallery test recognised the base family {BASE}: personalise the design "
+                   "further, then re-run the test with a fresh reviewer")
+
+
+def test_gallery_not_run_without_a_sub_agent_warns(tmp_path):
+    text = GOOD.replace("runtime: sub-agents", "runtime: none").replace("layout: subagent haiku", "layout: user")
+    out = _gallery(tmp_path, "not run (no sub-agent)", text=text)
+    _passes(out)
+    (msg,) = _warns(out)
+    assert "gallery: not run (no sub-agent)" in msg and "blind reviewer" in msg
+
+
+def test_gallery_no_image_input_warns(tmp_path):
+    text = GOOD.replace("visual: subagent haiku", "visual: none (no image input)")
+    out = _gallery(tmp_path, "none (no image input)", text=text)
+    _passes(out)
+    (msg,) = _warns(out)
+    assert "gallery: none (no image input)" in msg and "no one in the run can see images" in msg
+
+
+def test_gallery_sub_agent_value_contradicting_runtime_none_fails(tmp_path):
+    text = GOOD.replace("runtime: sub-agents", "runtime: none").replace("layout: subagent haiku", "layout: user")
+    (msg,) = _fails(_gallery(tmp_path, f"subagent haiku: {OTHER}", text=text))
+    assert "names a sub-agent" in msg and "runtime: none" in msg
+    _passes(_gallery(tmp_path, f"user: {OTHER}", text=text))        # the boundary: the user ran it, no sub-agent needed
+
+
+def test_gallery_not_run_on_a_sub_agent_runtime_fails(tmp_path):
+    (msg,) = _fails(_gallery(tmp_path, "not run (no sub-agent)"))
+    assert "can spawn the blind reviewer" in msg
+
+
+@pytest.mark.parametrize("value", [f"subagent haiku: {OTHER}", "user: none"])
+def test_gallery_result_when_nobody_can_see_images_fails(tmp_path, value):
+    text = GOOD.replace("visual: subagent haiku", "visual: none (no image input)")
+    (msg,) = _fails(_gallery(tmp_path, value, text=text))
+    assert "no one in the run can see images" in msg and "write `none (no image input)`" in msg
+
+
+def test_cv_without_family_banner_fails_even_with_a_valid_value(tmp_path):
+    for value in ("subagent haiku: none", f"user: {OTHER}", "user: none"):
+        (msg,) = _fails(_gallery(tmp_path, value, banner=None))
+        assert msg == ("review record: CV mode requires the `// FAMILY: <base-id>` banner that `--init` copies and "
+                       "`--emit-typ` writes (a bespoke design writes `// FAMILY: bespoke`): the blind gallery test "
+                       "compares against it")
+
+
+def test_cv_with_bespoke_banner_has_no_base_to_recognise(tmp_path):
+    for value in (f"subagent haiku: {BASE}", f"user: {OTHER}", "subagent haiku: none"):
+        _passes(_gallery(tmp_path, value, banner="bespoke"))
+
+
+def test_family_tree_file_needs_no_banner_but_its_base_is_the_directory(tmp_path, monkeypatch):
+    monkeypatch.setattr(pdf, "_FAMILIES_DIR", str(tmp_path / "templates" / "families"))
+    d = tmp_path / "templates" / "families" / BASE
+    d.mkdir(parents=True)
+    typ = d / "resume.typ"
+    typ.write_text(LOREM_CV, encoding="utf-8")
+    os.utime(typ, (1_000, 1_000))
+    good = GOOD.replace("cv: cv.typ", "cv: resume.typ")
+    _record(d, good.replace(DEFAULT, f"gallery: user: {OTHER}"))
+    _passes(check_review_record(str(typ)))
+    _record(d, good.replace(DEFAULT, f"gallery: user: {BASE}"))
+    (msg,) = _fails(check_review_record(str(typ)))
+    assert "recognised the base family" in msg
+
+
+def test_academic_record_needs_no_gallery(tmp_path):
+    out = _gallery(tmp_path, None, panel="academic", text=ACADEMIC)
+    assert not any("gallery" in m for m in _fails(out)) and not _warns(out)
+    out = _gallery(tmp_path, "garbage", panel="academic", text=ACADEMIC.replace("visual: subagent haiku\n", "visual: subagent haiku\ngallery: garbage\n"))
+    assert not any("gallery" in m for m in _fails(out))
+
+
+def test_gallery_report_line_is_the_documented_form(tmp_path):
+    typ = str(_cv(tmp_path))
+    for value, line in ((f"subagent Haiku: {OTHER.upper()}", f"Gallery test: subagent Haiku: {OTHER}"),
+                        ("USER:  none", "Gallery test: user: none"),
+                        ("not run (no sub-agent)", "Gallery test: not run (no sub-agent)"),
+                        ("none (no image input)", "Gallery test: none (no image input)")):
+        _record(tmp_path, GOOD.replace(DEFAULT, "gallery: " + value))
+        assert gallery_report_line(typ) == line
+    _record(tmp_path, GOOD.replace(DEFAULT + "\n", ""))
+    assert gallery_report_line(typ) is None
+    _record(tmp_path, GOOD.replace(DEFAULT, "gallery: nope"))
+    assert gallery_report_line(typ) is None
+    _record(tmp_path, GOOD.replace(DEFAULT, "gallery: none"))        # the old bare form is no longer accepted
+    assert gallery_report_line(typ) is None
+
+
+@pytest.mark.parametrize("model", ["Sonnet 5.5", "Claude Opus 5", "org:model-x", "gpt-4.1", "a: b"])
+def test_gallery_model_may_hold_spaces_dots_dashes_colons(tmp_path, model):
+    _passes(_gallery(tmp_path, f"subagent {model}: none"))
+    assert gallery_report_line(str(_cv(tmp_path))) == f"Gallery test: subagent {model}: none"
+    _passes(_gallery(tmp_path, f"subagent {model}: {OTHER}"))
+
+
+@pytest.mark.parametrize("model", ["n/a", "none", "-", "no", "na", "not run", "skipped", "NONE"])
+def test_gallery_placeholder_model_fails(tmp_path, model):
+    (msg,) = _fails(_gallery(tmp_path, f"subagent {model}: {OTHER}"))
+    assert "`gallery:`" in msg
+
+
+@pytest.mark.parametrize("banner", ["not-a-family", "humanist", "bespoke2"])
+def test_gallery_banner_outside_families_fails_naming_accepted_values(tmp_path, banner):
+    (msg,) = _fails(_gallery(tmp_path, "user: none", banner=banner))
+    assert BASE in msg and "bespoke" in msg and banner in msg
+
+
+@pytest.mark.parametrize("banner", ["BESPOKE", "Humanist-Quiet", OTHER])
+def test_gallery_banner_accepted_case_insensitively(tmp_path, banner):
+    _passes(_gallery(tmp_path, "user: none", banner=banner))
+
+
+@pytest.mark.parametrize("visual", ["self", "subagent haiku", "user"])
+def test_gallery_no_image_contradicts_a_visual_pass_that_saw_images(tmp_path, visual):
+    text = GOOD.replace("visual: subagent haiku", f"visual: {visual}")
+    (msg,) = _fails(_gallery(tmp_path, "none (no image input)", text=text))
+    assert "contradicts" in msg and f"visual: {visual}" in msg
+
+
+def test_in_family_tree_only_for_this_skills_families_dir(tmp_path):
+    root = Path(pdf._FAMILIES_DIR)
+    real = next(root.glob("*/resume.typ"))
+    assert pdf.in_family_tree(str(real))
+    fake = tmp_path / "templates" / "families" / BASE
+    fake.mkdir(parents=True)
+    (fake / "cv.typ").write_text("x", encoding="utf-8")
+    assert not pdf.in_family_tree(str(fake / "cv.typ"))           # same path shape, other tree
+    link = tmp_path / "link.typ"
+    link.symlink_to(real)
+    assert pdf.in_family_tree(str(link))                          # symlink resolved to the real tree
+    outside = tmp_path / "families"
+    outside.symlink_to(root, target_is_directory=True)
+    assert pdf.in_family_tree(str(outside / BASE / "resume.typ"))
+    (tmp_path / "evil.typ").write_text("x", encoding="utf-8")
+    assert not pdf.in_family_tree(str(tmp_path / "evil.typ"))

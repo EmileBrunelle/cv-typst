@@ -11,6 +11,7 @@ import re
 from pathlib import Path
 
 from vitae.core.level import Finding, Level
+from vitae.verify.pdf import banner_from_path, family_from_path, in_family_tree
 
 RECORD_NAME = "review.md"
 STEP_7 = Path(__file__).resolve().parents[3] / "references" / "steps" / "7-review.md"
@@ -18,6 +19,15 @@ STEP_7 = Path(__file__).resolve().parents[3] / "references" / "steps" / "7-revie
 _SUBAGENT = r"subagent\s+(?!(?:skipped|none|n/a|na|not run|no|-)\s*$)\S.*"
 _LAYOUT = re.compile(rf"(?:{_SUBAGENT}|self|user|none \(no image input\)|not run \(no redesign\))\s*", re.IGNORECASE)
 _VISUAL = re.compile(rf"(?:{_SUBAGENT}|self|user|none \(no image input\))\s*", re.IGNORECASE)
+GALLERY_NONE = "none"
+GALLERY_NO_IMAGE = "none (no image input)"
+GALLERY_NOT_RUN = "not run (no sub-agent)"
+GALLERY_FORMS = (f"subagent <model>: <family-id> | subagent <model>: none | user: <family-id> | user: none | "
+                 f"{GALLERY_NOT_RUN} | {GALLERY_NO_IMAGE}")
+_PLACEHOLDER_MODEL = re.compile(r"(?:skipped|none|n/a|na|not run|no|-)", re.IGNORECASE)
+# the model may hold spaces, dots, dashes and colons: the result is split off the LAST colon
+_GALLERY_SUBAGENT = re.compile(r"subagent\s+(.+):\s*([^\s:]+)", re.IGNORECASE)
+_GALLERY_USER = re.compile(r"user\s*:\s*(\S+)", re.IGNORECASE)
 _SUBAGENT_MODEL = re.compile(r"subagent\s+(\S+)", re.IGNORECASE)
 ASKED_FORM = "asked: <entry role> — <question put to the candidate>"
 # core persona -> (stem a normalized name must start with, as whole words; words allowed after it, None = any).
@@ -75,6 +85,63 @@ def _parse_asked(lines: list[str]) -> tuple[list[str], list[str]]:
 def record_path(typ: str) -> str:
     """Where the step-7 record of `typ` lives: `review.md` beside it."""
     return os.path.join(os.path.dirname(os.path.abspath(typ)), RECORD_NAME)
+
+
+def _gallery_parse(value: str) -> tuple[str, str] | None:
+    """The blind gallery test's value as (kind, result): kind `subagent`, `user`, `not run` or `no image`; result the
+    lower-cased family id or `none` (empty for the last two). None when the value is not one of the accepted forms."""
+    from vitae.design.tables import FAMILIES
+    v = " ".join(value.split()).lower()
+    if v == GALLERY_NOT_RUN:
+        return "not run", ""
+    if v == GALLERY_NO_IMAGE:
+        return "no image", ""
+    m = _GALLERY_SUBAGENT.fullmatch(v)
+    if m and m[2] in (*FAMILIES, GALLERY_NONE) and not _PLACEHOLDER_MODEL.fullmatch(m[1].strip()):
+        return "subagent", m[2]
+    m = _GALLERY_USER.fullmatch(v)
+    if m and m[1] in (*FAMILIES, GALLERY_NONE):
+        return "user", m[1]
+    return None
+
+
+def _gallery_fails(raw: str, typ: str, runtime: str = "", visual: str = "") -> list[str]:
+    """CV mode: `gallery:` is the blind test's record (reviews.md § Blind gallery test), the form is GALLERY_FORMS.
+    FAILs: a value outside the forms; a `// FAMILY:` banner missing (the base the test compares against); a value that
+    contradicts `runtime:` or `visual:`; the CV's own base family recognised."""
+    from vitae.design.tables import FAMILIES
+    out: list[str] = []
+    banner = banner_from_path(typ)
+    base = banner or (family_from_path(typ) if in_family_tree(typ) else None)
+    if banner is None and not in_family_tree(typ):
+        out.append("review record: CV mode requires the `// FAMILY: <base-id>` banner that `--init` copies and "
+                   "`--emit-typ` writes (a bespoke design writes `// FAMILY: bespoke`): the blind gallery test "
+                   "compares against it")
+    elif banner is not None and banner.lower() not in (*FAMILIES, "bespoke"):
+        out.append(f"review record: the `// FAMILY: {banner}` banner is not a gallery family; accepted values: "
+                   f"{', '.join(FAMILIES)}, bespoke")
+    parsed = _gallery_parse(raw)
+    if parsed is None:
+        out.append(f"review record: `gallery:` must be one of {GALLERY_FORMS}, <family-id> being one of the gallery "
+                   f"families ({', '.join(FAMILIES)}) (got {raw or 'nothing'!r})")
+        return out
+    kind, result = parsed
+    if kind == "subagent" and runtime == "none":
+        out.append(f"review record: `gallery: {raw}` names a sub-agent but `runtime: none` says none is available — "
+                   f"write `{GALLERY_NOT_RUN}`, or `user: <result>` when the user ran the test")
+    if kind == "not run" and runtime == "sub-agents":
+        out.append(f"review record: `gallery: {GALLERY_NOT_RUN}` with `runtime: sub-agents` — the runtime can spawn the "
+                   "blind reviewer, so run the test")
+    if kind in ("subagent", "user") and visual.lower().startswith("none"):
+        out.append(f"review record: `gallery: {raw}` reports a test result but `visual: {visual}` says no one in the run "
+                   f"can see images — write `{GALLERY_NO_IMAGE}`")
+    if kind == "no image" and visual and not visual.lower().startswith("none"):
+        out.append(f"review record: `gallery: {GALLERY_NO_IMAGE}` contradicts `visual: {visual}`, which shows images "
+                   "were seen — run the blind test or write `not run`/a result")
+    if kind in ("subagent", "user") and base and result == base.lower():
+        out.append(f"review record: blind gallery test recognised the base family {result}: personalise the design further, "
+                   "then re-run the test with a fresh reviewer")
+    return out
 
 
 def _read_record(typ: str) -> list[str] | None:
@@ -198,6 +265,9 @@ def check_review_record(typ: str, sources: tuple[str, ...] | list[str] = (), pan
     if not _VISUAL.fullmatch(visual):
         fails.append("review record: `visual:` must be one of subagent <model> | self | user | "
                      f"none (no image input) (got {visual or 'nothing'!r})")
+    gallery = _field(lines, "gallery") or ""
+    if not academic:
+        fails.extend(_gallery_fails(gallery, typ, runtime, visual))
     _asked, malformed = _parse_asked(lines)
     fails.extend(f"review record: malformed `asked:` line (got {value!r}) — the form is `{ASKED_FORM}`, "
                  "with a space, an em dash and a space between the two parts" for value in malformed)
@@ -225,6 +295,12 @@ def check_review_record(typ: str, sources: tuple[str, ...] | list[str] = (), pan
     if layout_model and visual_model and layout_model[1].lower() != visual_model[1].lower():
         out.append((Level.WARN, f"review record: `visual: {visual}` and `layout: {layout}` name different sub-agent models — "
                                 "step 6 runs the sub-agent on your own model, so both should name the same one"))
+    gallery_kind = _gallery_parse(gallery) if not academic else None
+    if gallery_kind and gallery_kind[0] in ("not run", "no image"):
+        why = ("the runtime cannot spawn a blind reviewer and the main agent knows the base, so it cannot test itself"
+               if gallery_kind[0] == "not run" else "no one in the run can see images")
+        out.append((Level.WARN, f"review record: `gallery: {_clean(gallery)}` — the blind gallery test was not run ({why}), "
+                                "so nothing checked that the design departs from its base family"))
     if layout_none:
         out.append((Level.WARN, "review record: `layout: none (no image input)` on a sub-agent runtime is self-declared: no one "
                                 "in the run can see images, so the layout review was not run — check the render yourself before "
@@ -265,6 +341,27 @@ def visual_report_line(typ: str) -> str | None:
 def asked_report_lines(typ: str) -> list[str]:
     """One `Open question: <raw value>` line per well-formed `asked:` entry, cleaned like the layout value."""
     return [f"Open question: {_clean(raw)}" for raw in read_asked(typ)]
+
+
+def gallery_report_line(typ: str) -> str | None:
+    """The `Gallery test: …` report line for the record beside `typ`, read from its `gallery:` field; None when the
+    record or the field cannot be read or is not an accepted form. Printed with the other keyword lines."""
+    lines = _read_record(typ)
+    if lines is None:
+        return None
+    parsed = _gallery_parse(_clean(_field(lines, "gallery") or ""))
+    if parsed is None:
+        return None
+    kind, result = parsed
+    if kind == "not run":
+        return f"Gallery test: {GALLERY_NOT_RUN}"
+    if kind == "no image":
+        return f"Gallery test: {GALLERY_NO_IMAGE}"
+    if kind == "user":
+        return f"Gallery test: user: {result}"
+    m = _GALLERY_SUBAGENT.fullmatch(_clean(_field(lines, "gallery") or ""))
+    model = m[1].strip() if m else ""
+    return f"Gallery test: subagent {model}: {result}"
 
 
 def _clean(raw: str) -> str:

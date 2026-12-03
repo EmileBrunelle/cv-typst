@@ -14,6 +14,15 @@ def test_default_en():
     assert r.returncode == 0 and 'lang: "en"' in r.stdout
 
 
+def test_emitted_preamble_carries_the_family_banner_the_gallery_rule_reads(tmp_path):
+    out = emit().stdout
+    typ = tmp_path / "cv.typ"
+    typ.write_text(out, encoding="utf-8")
+    from vitae.verify.pdf import banner_from_path
+    banner = banner_from_path(str(typ))
+    assert banner is not None and out.splitlines()[1].startswith(f"// FAMILY: {banner}")
+
+
 def test_fr_and_region():
     assert 'lang: "fr", region: "ca"' in emit("--lang", "fr", "--region", "CA").stdout
 

@@ -834,8 +834,23 @@ def test_whitespace_gate_gets_boxes_family_and_degraded_flag(env):
     env.boxes = [[(("b1",), "w")]]
     env.run(src="// FAMILY: swiss-grid\nbody\n", fmin="90", fmax="99")
     ws = _bound(env, "check_whitespace", real_layout.check_whitespace)
-    assert ws["boxes"] == [("b1",)] and ws["family"] == "swiss-grid" and ws["degraded"] is False
+    assert ws["boxes"] == [("b1",)] and ws["family"] is None and ws["degraded"] is False   # a CV is never exempt
     assert _bound(env, "check_text_clip", real_layout.check_text_clip)["boxes"] == [(("b1",), "w")]
+
+
+def test_whitespace_gate_family_exemption_is_for_the_gallery_pages_only(env, monkeypatch):
+    """DEVICELESS applies to files under templates/families/ (the gallery's own pages); the same source anywhere else is a
+    CV, passed no family, so a CV built from a deviceless base must carry a boundary device."""
+    env.boxes = [[(("b1",), "w")]]
+    src = "// FAMILY: humanist-quiet\nbody\n"
+    monkeypatch.setattr(real_pdf, "_FAMILIES_DIR", str(env.dir / "templates" / "families"))
+    in_tree = env.dir / "templates" / "families" / "humanist-quiet"
+    in_tree.mkdir(parents=True)
+    (in_tree / "resume.typ").write_text(src, encoding="utf-8")
+    cv.check_cv(str(in_tree / "resume.typ"), cv.PageTarget("1", "90", "99"))
+    assert _bound_all(env, "check_whitespace", real_layout.check_whitespace)[-1]["family"] == "humanist-quiet"
+    env.run(src=src, fmin="90", fmax="99")
+    assert _bound_all(env, "check_whitespace", real_layout.check_whitespace)[-1]["family"] is None
 
 
 def test_without_word_boxes_the_dependent_gates_degrade_with_one_notice(env, monkeypatch):

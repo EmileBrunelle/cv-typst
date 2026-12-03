@@ -64,7 +64,7 @@ def emit_typ(p: Pick, market: str, lang: str = "en",
     except ImportError:
         duotone = {}
     o = [vitae_header(pg),
-         f"// {p.family} — {p.career} / {market}, drawn for key {p.key!r}",
+         f"// FAMILY: {p.family} — {p.career} / {market}, drawn for key {p.key!r}",
          "// PREAMBLE ONLY. The hand-off is TWO files: this .typ and lib.typ "
          "beside it.",
          "// Copy templates/icons.typ here too (the empty fallback lib.typ "
