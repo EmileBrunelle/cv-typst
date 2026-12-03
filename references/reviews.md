@@ -29,16 +29,24 @@ Both are pass/fail, not stylistic preferences, and a FAIL means the recipe (not 
 
 ## Blind gallery test (every CV; not applicable to academic mode)
 
-Its own fresh sub-agent, never the layout reviewer and never one that has seen the source, the draw output or the base family: it is given only the page-1 PNG of the CV and the 14 gallery renders in `assets/families/`, never the `.typ` or any file that names the base (`GALLERY.md`, a family file, the draw output). It is not told that a family was drawn. It runs on every CV, not only after a redesign, because the gallery is public and any page can drift back to it. The question, verbatim: *Which of these 14 gallery families was this CV built from? Answer with one family id, or `none`.* A reviewer that has seen the base is no longer blind: after a FAIL, personalise further and re-run with a new sub-agent.
+Three fresh, independent sub-agents (one draw each; a single draw is noisy: the same design drew `keyline-corporate` 5 times and `clause-index` 4 times). None is the layout reviewer or has seen the source, the draw output or the base family: each is given only the page-1 PNG of the CV and the 14 gallery renders in `assets/families/`, never the `.typ` or any file that names the base (`GALLERY.md`, a family file, the draw output). They are not told that a family was drawn. It runs on every CV, not only after a redesign, because the gallery is public and any page can drift back to it. Run the 3 draws on Sonnet or stronger; Haiku is too noisy for this test. Launch the 3 draws up front, in parallel, and record all 3 answers verbatim. Anti-fishing: never re-run a draw to change the result. The only allowed re-run is a void draw (one that omits `closest:` or `second:`, so the gallery was not proven opened). Prompt, verbatim, with the paths filled in:
+
+> Blind gallery test. Use ONLY the images listed here: the CV page `<png>` and the gallery images `assets/families/*`. Open every gallery image before answering. Do not read any other file — no memory files, no CV sources, no .typ, no review.md, no project notes. Answer in exactly three lines:
+> closest: <family id>
+> second: <family id>
+> answer: <family id or none>
+> `answer` is the family a reader who knows the gallery would take this CV for, or `none` if it does not read as any of them.
+
+The recorded value of a draw is its `answer` line. After a FAIL, personalise further, then run 3 new independent draws.
 
 Record the run as `gallery:` in `review.md`, in one of these forms:
 
-- `subagent <model>: <family-id>` or `subagent <model>: none` — a fresh vision sub-agent ran the test.
+- `subagent <model>: <a>, <b>, <c>` — three independent vision sub-agents ran the test; each answer is a family id or `none`. Exactly 3 answers. A single answer (`subagent <model>: <a>`) is still read but WARNs (single draw, run 3).
 - `user: <family-id>` or `user: none` — the user ran it blind (interactive run only).
 - `not run (no sub-agent)` — the runtime cannot spawn a blind reviewer; the main agent knows the base, so it cannot test itself. WARN.
 - `none (no image input)` — nobody in the run can see images. WARN.
 
-The gate FAILs a result equal to the CV's `// FAMILY:` banner family (case-insensitive), a missing banner (the draw writes it; a bespoke design writes `// FAMILY: bespoke`, which has no base to recognise), a `subagent …` value on `runtime: none`, a `not run` on `runtime: sub-agents`, a result when `visual:` says no one can see images, and any other value or none at all.
+The gate FAILs when at least 2 of the 3 answers equal the CV's `// FAMILY:` banner family (case-insensitive; a single answer: when it equals it; three distinct answers are no majority and pass), a missing banner (the draw writes it; a bespoke design writes `// FAMILY: bespoke`, which has no base to recognise), a `subagent …` value on `runtime: none`, a `not run` on `runtime: sub-agents`, a result when `visual:` says no one can see images, and any other value or none at all (2 or 4+ answers, an empty item or an unknown id included).
 
 ## Academic-mode panel (replaces the core panel in academic mode)
 

@@ -1032,7 +1032,7 @@ def _gallery(tmp_path, value, banner: str | None = BASE, panel="industry", text=
 def test_gallery_missing_fails_naming_the_accepted_forms(tmp_path):
     (msg,) = _fails(_gallery(tmp_path, None))
     assert "`gallery:`" in msg and "(got 'nothing')" in msg
-    for form in ("subagent <model>: <family-id>", "user: none", "not run (no sub-agent)", "none (no image input)"):
+    for form in ("subagent <model>: <id|none>, <id|none>, <id|none>", "user: none", "not run (no sub-agent)", "none (no image input)"):
         assert form in msg
     assert OTHER in msg
 
@@ -1045,19 +1045,84 @@ def test_gallery_unknown_value_fails(tmp_path, bad):
     assert "`gallery:`" in msg and f"(got {bad!r})" in msg
 
 
-@pytest.mark.parametrize("value", [f"subagent haiku: {OTHER}", "subagent opus-5: none", f"user: {OTHER}", "user: none",
-                                   f"Subagent Haiku: {OTHER.upper()}", "USER: NONE"])
+@pytest.mark.parametrize("value", [f"user: {OTHER}", "user: none", "USER: NONE", f"subagent haiku: {OTHER}, none, {BASE}",
+                                   f"Subagent Haiku: {OTHER.upper()},NONE ,  {OTHER}", "subagent opus-5: none, none, none"])
 def test_gallery_result_forms_pass_without_warning(tmp_path, value):
     out = _gallery(tmp_path, value)
     _passes(out)
     assert _warns(out) == []
 
 
+@pytest.mark.parametrize("value", [f"subagent haiku: {OTHER}", "Subagent Opus-5: NONE"])
+def test_gallery_single_draw_warns_when_it_is_not_the_base(tmp_path, value):
+    out = _gallery(tmp_path, value)
+    _passes(out)
+    (msg,) = _warns(out)
+    assert "single draw — run 3 independent draws" in msg
+
+
+def test_gallery_single_draw_equal_to_the_base_fails(tmp_path):
+    (msg,) = _fails(_gallery(tmp_path, f"subagent haiku: {BASE}"))
+    assert msg.endswith("personalise the design further, record 3 independent draws next time")
+    assert "fresh reviewer" not in msg
+
+
+def test_gallery_user_base_answer_keeps_the_fresh_reviewer_wording(tmp_path):
+    (msg,) = _fails(_gallery(tmp_path, f"user: {BASE}"))
+    assert msg.endswith("then re-run the test with a fresh reviewer")
+
+
+def test_gallery_comma_in_model_is_malformed_not_a_hidden_base_hit(tmp_path):
+    (msg,) = _fails(_gallery(tmp_path, f"subagent haiku: {BASE}, {BASE}: none"))
+    assert "`gallery:` must be one of" in msg
+
+
+def test_gallery_colon_in_comma_free_model_still_parses_three_draws(tmp_path):
+    _passes(_gallery(tmp_path, "subagent a:b: none, none, none"))
+    assert gallery_report_line(str(_cv(tmp_path))) == "Gallery test: subagent a:b: none, none, none"
+
+
+_THIRD = "keyline-corporate"
+
+
+@pytest.mark.parametrize("draws", [f"{BASE}, {BASE}, {OTHER}", f"{OTHER}, {BASE}, {BASE}", f"{BASE}, {OTHER}, {BASE.upper()}",
+                                   f"{BASE},{BASE},{BASE}", f"{BASE}, {BASE}, none"])
+def test_gallery_two_of_three_draws_on_the_base_fail(tmp_path, draws):
+    (msg,) = _fails(_gallery(tmp_path, f"subagent haiku: {draws}"))
+    assert "draws" in msg and f"recognised the base family {BASE}" in msg
+
+
+@pytest.mark.parametrize("draws", [f"{BASE}, {OTHER}, {_THIRD}", f"{OTHER}, {BASE}, none", f"none, none, {BASE}",
+                                   f"{OTHER}, {_THIRD}, none", f"{BASE}, {OTHER}, {OTHER}"])
+def test_gallery_at_most_one_draw_on_the_base_passes(tmp_path, draws):
+    out = _gallery(tmp_path, f"subagent haiku: {draws}")
+    _passes(out)
+    assert _warns(out) == []
+
+
+def test_gallery_all_none_passes(tmp_path):
+    out = _gallery(tmp_path, "subagent haiku: none, none, none")
+    _passes(out)
+    assert _warns(out) == []
+
+
+@pytest.mark.parametrize("draws", [f"{OTHER}, none", f"{BASE}, {BASE}", f"{OTHER}, none, {OTHER}, none", f"{BASE}, {BASE}, {BASE}, {BASE}",
+                                   f"{OTHER}, , none", f"{OTHER}, none,", ", none, none", f"{OTHER}, none, nope", f"{OTHER},,"])
+def test_gallery_wrong_draw_count_empty_item_or_unknown_id_is_malformed(tmp_path, draws):
+    (msg,) = _fails(_gallery(tmp_path, f"subagent haiku: {draws}"))
+    assert "`gallery:` must be one of" in msg
+
+
+def test_gallery_three_draw_report_line_lists_every_answer(tmp_path):
+    _record(tmp_path, GOOD.replace(DEFAULT, f"gallery: subagent Haiku: {OTHER.upper()},  none , {BASE}"))
+    assert gallery_report_line(str(_cv(tmp_path))) == f"Gallery test: subagent Haiku: {OTHER}, none, {BASE}"
+
+
 @pytest.mark.parametrize("value", [f"subagent haiku: {BASE}", f"user: {BASE}", f"subagent haiku: {BASE.upper()}", f"user: {BASE.title()}"])
 def test_gallery_recognising_the_base_family_fails_case_insensitively(tmp_path, value):
     (msg,) = _fails(_gallery(tmp_path, value))
-    assert msg == (f"review record: blind gallery test recognised the base family {BASE}: personalise the design "
-                   "further, then re-run the test with a fresh reviewer")
+    tail = "record 3 independent draws next time" if value.startswith("subagent") else "then re-run the test with a fresh reviewer"
+    assert msg == f"review record: blind gallery test recognised the base family {BASE}: personalise the design further, {tail}"
 
 
 def test_gallery_not_run_without_a_sub_agent_warns(tmp_path):

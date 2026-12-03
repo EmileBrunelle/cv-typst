@@ -22,11 +22,12 @@ _VISUAL = re.compile(rf"(?:{_SUBAGENT}|self|user|none \(no image input\))\s*", r
 GALLERY_NONE = "none"
 GALLERY_NO_IMAGE = "none (no image input)"
 GALLERY_NOT_RUN = "not run (no sub-agent)"
-GALLERY_FORMS = (f"subagent <model>: <family-id> | subagent <model>: none | user: <family-id> | user: none | "
-                 f"{GALLERY_NOT_RUN} | {GALLERY_NO_IMAGE}")
+GALLERY_DRAWS = 3
+GALLERY_FORMS = (f"subagent <model>: <id|none>, <id|none>, <id|none> (3 independent draws) | subagent <model>: <id|none> "
+                 f"(single draw, WARN) | user: <family-id> | user: none | {GALLERY_NOT_RUN} | {GALLERY_NO_IMAGE}")
 _PLACEHOLDER_MODEL = re.compile(r"(?:skipped|none|n/a|na|not run|no|-)", re.IGNORECASE)
 # the model may hold spaces, dots, dashes and colons: the result is split off the LAST colon
-_GALLERY_SUBAGENT = re.compile(r"subagent\s+(.+):\s*([^\s:]+)", re.IGNORECASE)
+_GALLERY_SUBAGENT = re.compile(r"subagent\s+(.+):\s*([^:]*)", re.IGNORECASE)
 _GALLERY_USER = re.compile(r"user\s*:\s*(\S+)", re.IGNORECASE)
 _SUBAGENT_MODEL = re.compile(r"subagent\s+(\S+)", re.IGNORECASE)
 ASKED_FORM = "asked: <entry role> — <question put to the candidate>"
@@ -87,21 +88,24 @@ def record_path(typ: str) -> str:
     return os.path.join(os.path.dirname(os.path.abspath(typ)), RECORD_NAME)
 
 
-def _gallery_parse(value: str) -> tuple[str, str] | None:
-    """The blind gallery test's value as (kind, result): kind `subagent`, `user`, `not run` or `no image`; result the
-    lower-cased family id or `none` (empty for the last two). None when the value is not one of the accepted forms."""
+def _gallery_parse(value: str) -> tuple[str, tuple[str, ...]] | None:
+    """The blind gallery test's value as (kind, answers): kind `subagent`, `user`, `not run` or `no image`; answers the
+    lower-cased family ids or `none` (one or three for `subagent`, one for `user`, empty for the last two). None when the
+    value is not one of the accepted forms."""
     from vitae.design.tables import FAMILIES
     v = " ".join(value.split()).lower()
     if v == GALLERY_NOT_RUN:
-        return "not run", ""
+        return "not run", ()
     if v == GALLERY_NO_IMAGE:
-        return "no image", ""
+        return "no image", ()
     m = _GALLERY_SUBAGENT.fullmatch(v)
-    if m and m[2] in (*FAMILIES, GALLERY_NONE) and not _PLACEHOLDER_MODEL.fullmatch(m[1].strip()):
-        return "subagent", m[2]
+    if m and "," not in m[1] and not _PLACEHOLDER_MODEL.fullmatch(m[1].strip()):
+        answers = tuple(a.strip() for a in m[2].split(","))
+        if len(answers) in (1, GALLERY_DRAWS) and all(a in (*FAMILIES, GALLERY_NONE) for a in answers):
+            return "subagent", answers
     m = _GALLERY_USER.fullmatch(v)
     if m and m[1] in (*FAMILIES, GALLERY_NONE):
-        return "user", m[1]
+        return "user", (m[1],)
     return None
 
 
@@ -125,7 +129,7 @@ def _gallery_fails(raw: str, typ: str, runtime: str = "", visual: str = "") -> l
         out.append(f"review record: `gallery:` must be one of {GALLERY_FORMS}, <family-id> being one of the gallery "
                    f"families ({', '.join(FAMILIES)}) (got {raw or 'nothing'!r})")
         return out
-    kind, result = parsed
+    kind, answers = parsed
     if kind == "subagent" and runtime == "none":
         out.append(f"review record: `gallery: {raw}` names a sub-agent but `runtime: none` says none is available — "
                    f"write `{GALLERY_NOT_RUN}`, or `user: <result>` when the user ran the test")
@@ -138,9 +142,16 @@ def _gallery_fails(raw: str, typ: str, runtime: str = "", visual: str = "") -> l
     if kind == "no image" and visual and not visual.lower().startswith("none"):
         out.append(f"review record: `gallery: {GALLERY_NO_IMAGE}` contradicts `visual: {visual}`, which shows images "
                    "were seen — run the blind test or write `not run`/a result")
-    if kind in ("subagent", "user") and base and result == base.lower():
-        out.append(f"review record: blind gallery test recognised the base family {result}: personalise the design further, "
-                   "then re-run the test with a fresh reviewer")
+    hits = sum(a == base.lower() for a in answers) if base else 0
+    if kind == "subagent" and len(answers) == GALLERY_DRAWS:
+        if hits >= 2:
+            out.append(f"review record: blind gallery test: {hits} of {GALLERY_DRAWS} draws ({', '.join(answers)}) recognised "
+                       f"the base family {base}: personalise the design further, then run 3 new independent draws")
+    elif hits:
+        again = ("record 3 independent draws next time" if kind == "subagent"
+                 else "then re-run the test with a fresh reviewer")
+        out.append(f"review record: blind gallery test recognised the base family {answers[0]}: personalise the design further, "
+                   f"{again}")
     return out
 
 
@@ -301,6 +312,9 @@ def check_review_record(typ: str, sources: tuple[str, ...] | list[str] = (), pan
                if gallery_kind[0] == "not run" else "no one in the run can see images")
         out.append((Level.WARN, f"review record: `gallery: {_clean(gallery)}` — the blind gallery test was not run ({why}), "
                                 "so nothing checked that the design departs from its base family"))
+    if gallery_kind and gallery_kind[0] == "subagent" and len(gallery_kind[1]) == 1:
+        out.append((Level.WARN, f"review record: `gallery: {_clean(gallery)}` — single draw — run "
+                                f"{GALLERY_DRAWS} independent draws: one draw is noisy"))
     if layout_none:
         out.append((Level.WARN, "review record: `layout: none (no image input)` on a sub-agent runtime is self-declared: no one "
                                 "in the run can see images, so the layout review was not run — check the render yourself before "
@@ -352,7 +366,8 @@ def gallery_report_line(typ: str) -> str | None:
     parsed = _gallery_parse(_clean(_field(lines, "gallery") or ""))
     if parsed is None:
         return None
-    kind, result = parsed
+    kind, answers = parsed
+    result = ", ".join(answers)
     if kind == "not run":
         return f"Gallery test: {GALLERY_NOT_RUN}"
     if kind == "no image":

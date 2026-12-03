@@ -119,7 +119,8 @@
 #let wd-plain(c) = if type(c) == str { c } else if type(c) == content {
   if c.has("text") { c.text } else if c.has("children") {
     c.children.map(wd-plain).join()
-  } else if c.has("body") { wd-plain(c.body) } else if c == [ ] { " " } else { "" }
+  } else if c.has("body") { wd-plain(c.body) } else if c.has("child") { wd-plain(c.child)   // styled: text(..)[..], a set/show rule
+  } else if c == [ ] { " " } else { "" }
 } else { "" }
 #let wd-norm(t) = {
   let s = lower(wd-plain(t))
@@ -127,7 +128,10 @@
                  ("ùúûü", "u"), ("ç", "c"), ("ñ", "n"), ("ß", "ss"), ("œ", "oe")) {
     for ch in a.clusters() { s = s.replace(ch, b) }
   }
-  s.replace(regex("\\s+"), " ").trim()
+  s = s.replace(regex("\\s+"), " ").trim()
+  // A section number the source prints before the title ("1 Profil", "2.1. Summary", "01 — Profile", "II. Profil")
+  // is not part of the name: the lists below hold bare titles.
+  s.replace(regex("^(\\d{1,2}(\\.\\d{1,2})*[.):]?|[ivx]{1,4}[.)])(\\s*\\p{Pd})?\\s+"), "").trim()
 }
 #let wd-over(key) = sys.inputs.at(key, default: "").split(",").map(wd-norm).filter(x => x != "")
 #let wd-omit = ("profile", "summary", "professional summary", "career summary",

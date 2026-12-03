@@ -2,6 +2,13 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Versions are the `version:` in `SKILL.md`; hashes point to the release commit.
 
+## 0.17.2 - 2026-12-03
+
+### Fixed
+
+- Workday copy: a section the `wd-section` rule omits (Profile, Summary, Objective, in any listed language) is omitted even when its title carries a printed number ("1 Profil", "2.1. Summary", "01 — Profile", "II. Profil"). `wd-norm` in `lib.typ` now drops a leading section number before matching, so the omit, education and projects lists apply to numbered titles too.
+- Verify: the blind gallery test no longer lets one noisy draw decide a FAIL (the same design drew `keyline-corporate` 5 times and `clause-index` 4 times). `gallery: subagent <model>: a, b, c` records 3 independent draws and FAILs only when at least 2 equal the `// FAMILY:` banner family; a single answer is still read but WARNs; 2, 4+ answers, an empty item or an unknown id are malformed. `reviews.md` and step 7 launch the 3 draws up front, record the answers verbatim, forbid re-running a draw to change the result (only a draw missing `closest:`/`second:` is void) and carry the new blind prompt.
+
 ## 0.17.1 - 2026-12-03
 
 - Verify: new `scripts/verify_guide.py guide.typ` (code in `vitae/verify/guide.py`), the companion guide's first gate: FAILs a heading (read from `query(heading)` on the source, any level or language, no word list) that is the last text line of a page other than the last, running footer set aside (the footer must end every page but at most one); numbered headings are matched on Typst's displayed number, and complex numbering content FAILs "number not measurable"; the message names the heading and the page. The heading query (`groups/query.py`) never drops a heading because of its numbering (`num`/`numbered` fields; `norm_heading` renamed in `core/base.py`). `companion-guide.md` no longer says that no gate covers the guide.
